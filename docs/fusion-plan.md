@@ -18,3 +18,9 @@ A win requires fewer false alarms for each sound and at least as many detections
 - Apply the G.711 fits and cutoffs unchanged to AMR-NB, which stays out of training. Score the earlier data on all previously tested channels.
 - Compare the joint model with averaging the three raw scores. Report the original cutoff rule for both, plus layers 2, 3 and 6 separately.
 - For a ranking diagnostic only, use test labels to match layer 7 detection. Also compare with clean layer 7 at its higher detection target. Keep these results separate from fixed decisions.
+
+## Follow-up after the first G.711 result
+
+The first G.711 comparison lost scream detections. Try one more conservative cutoff for the joint G.711 model. Within each training fold, draw training speakers with replacement 4,000 times. Recompute the common cutoff on every draw. Use the 10th percentile of these values, which favors retaining replays. Keep the original layer 7 cutoff fixed.
+
+Check this rule once on a separate 128 gunshots and 128 screams with eight unused validation speakers and eight unused indoor responses. Report both the original shared cutoff and the conservative cutoff. Do not change either based on these new scores. This is a secondary check with fewer independent speakers. Keep it separate from the first results.
