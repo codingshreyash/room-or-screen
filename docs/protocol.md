@@ -21,3 +21,9 @@ The default cutoff of zero can be a poor fit for a new channel. Test two other p
 Use the nearest higher or lower observed score, respectively. Use the G.711 cutoffs for the filter-only test and for AMR-NB. For the other codecs, use cutoffs from the corresponding training path. A cutoff is shared across sound types. It can miss its target on new data.
 
 Compare the same policies on the clean probe. This separates a change in the decision rule from a change in the learned scores. Use AUROC to check ranking across all cutoffs. No policy in this experiment is a call-handling rule.
+
+## Additional check after the first results
+
+The G.711 specialist gave different results on the original and fresh clips. Freeze all fits and cutoffs. Test another 160 gunshots and 160 screams. Use 32 other room responses, new speech excerpts from the same 16 test speakers and the same TV folds. Use the training partition of AudioSet-Strong-10 as a source of unused recordings. Exclude all source IDs used by earlier tests or training.
+
+The main comparison here is the G.711 specialist at the training-derived replay retention cutoff against the clean probe at zero on G.711. Check both false alarms and replay detection. Repeat the original filter-only comparison and the equal-detection diagnostic. Results for this check stay separate from the original test. Do not select a new model or threshold on these clips.
