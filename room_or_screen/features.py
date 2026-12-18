@@ -1,4 +1,4 @@
-"""Extract the time mean and standard deviation at encoder layer 7."""
+"""Extract the time mean and standard deviation at layer 7 or all 24 encoder layers."""
 import json
 import sys
 import time
@@ -15,7 +15,7 @@ from .channels import channel
 
 
 class Encoder:
-    def __init__(self, device):
+    def __init__(self, device, *, all_layers=False):
         torch.set_num_threads(4)
         cfg = json.loads((INPUT / "processor_config.json").read_text())[
             "feature_extractor"
@@ -29,14 +29,18 @@ class Encoder:
             use_safetensors=True,
         )
         self.net = model.encoder.eval().requires_grad_(False)
-        # The probe only reads block seven. Later blocks cannot change these states.
-        self.net.layers = self.net.layers[:7]
+        self.all_layers = all_layers
+        assert len(self.net.layers) == 24
+        if not all_layers:
+            self.net.layers = self.net.layers[:7]
         self.net.to(device)
         self.device = device
-        self.net.layers[-1].register_forward_hook(self._capture)
+        self.hidden = []
+        for layer in self.net.layers if all_layers else self.net.layers[-1:]:
+            layer.register_forward_hook(self._capture)
 
     def _capture(self, module, inputs, output):
-        self.hidden = output if torch.is_tensor(output) else output[0]
+        self.hidden.append(output if torch.is_tensor(output) else output[0])
 
     @torch.inference_mode()
     def __call__(self, x):
@@ -46,7 +50,7 @@ class Encoder:
             return_attention_mask=True,
             return_tensors="pt",
         )
-        self.hidden = None
+        self.hidden.clear()
         out = self.net(
             input_features=m.input_features.to(self.device),
             attention_mask=m.attention_mask.to(self.device),
@@ -56,8 +60,17 @@ class Encoder:
         )
         mask = out.attention_mask.cpu().bool()
         assert torch.all(mask == mask[0])
-        h = self.hidden.float().cpu()[:, mask[0], :]
-        y = torch.cat([h.mean(1), h.std(1, correction=0)], dim=-1)
+        if self.all_layers:
+            assert len(self.hidden) == 24
+            h = torch.stack(self.hidden).cpu()
+            self.hidden.clear()
+            assert torch.allclose(h[-1], out.last_hidden_state.cpu(), atol=1e-5)
+            if not mask.all():
+                h = h[:, :, mask[0], :]
+            y = torch.cat([h.mean(2), h.std(2, correction=0)], dim=-1)
+        else:
+            h = self.hidden[0].float().cpu()[:, mask[0], :]
+            y = torch.cat([h.mean(1), h.std(1, correction=0)], dim=-1)
         assert torch.isfinite(y).all()
         return y.numpy()
 

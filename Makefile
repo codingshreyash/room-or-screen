@@ -27,3 +27,18 @@ verify:
 	$(PY) -m room_or_screen.verify
 
 run: inputs test extract score verify
+
+.PHONY: layers layer-features layer-fits layer-results
+layer-features:
+	$(PY) -m room_or_screen.layer_features train,mulaw,clean,g722,opus,band test,mulaw,band,amr,g722,opus check,mulaw,band fresh,mulaw,band,amr
+
+layer-fits:
+	$(PY) -m room_or_screen.layer_train
+	$(PY) -m room_or_screen.layer_calibration
+
+layer-results:
+	$(PY) -m room_or_screen.layer_eval
+	$(PY) -m room_or_screen.layer_comparison
+	$(PY) -m room_or_screen.layer_verify
+
+layers: inputs test layer-features layer-fits layer-results

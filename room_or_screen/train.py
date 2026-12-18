@@ -66,20 +66,14 @@ def cutoffs(scores):
     )
 
 
-def train(condition):
-    t = time.monotonic()
+def fit_folds(condition, features):
+    """Fit on the selected channel per group. Calibrate on each available path."""
     groups = table("train")
     sources = {r["source"]: r for r in table("sources")}
     speakers = np.array([sources[r["source"]]["speaker"] for r in groups])
     cv = list(GroupKFold(4).split(groups, groups=speakers))
-    # The follow-up fits one model for each known channel.
-    paths = TRAIN if condition in ("mixed", "clean") else (condition,)
-    features = np.stack(
-        [
-            np.load(CACHE / f"train_{path}.npy").reshape(len(groups), 6, 2048)
-            for path in paths
-        ]
-    )
+    features = features.reshape(len(features), len(groups), 6, 2048)
+    validation = []
     assert np.isfinite(features).all()
     path_index = (
         assign_paths(groups, sources)
@@ -103,13 +97,27 @@ def train(condition):
         for a, b in cv:
             assert set(speakers[a]).isdisjoint(speakers[b])
             w = estimate(a)
-            for channel in range(len(paths)):
+            for channel in range(len(features)):
                 held[channel, b] = margins(X[channel, b], w)
         assert np.isfinite(held).all()
+        validation.append(held)
         limits.append([cutoffs(z) for z in held])
         models.append(estimate(np.arange(len(groups))))
-        print(condition, fold, round(time.monotonic() - t, 1), "seconds", flush=True)
-    np.savez(CACHE / f"{condition}.npz", models=models, limits=limits, paths=path_index)
+    return dict(
+        models=np.asarray(models),
+        limits=np.asarray(limits),
+        paths=path_index,
+        validation=np.asarray(validation),
+    )
+
+
+def train(condition):
+    start = time.monotonic()
+    paths = TRAIN if condition in ("mixed", "clean") else (condition,)
+    features = np.stack([np.load(CACHE / f"train_{path}.npy") for path in paths])
+    fits = fit_folds(condition, features)
+    np.savez(CACHE / f"{condition}.npz", **fits)
+    print(condition, round(time.monotonic() - start, 1), "seconds", flush=True)
 
 
 if __name__ == "__main__":
