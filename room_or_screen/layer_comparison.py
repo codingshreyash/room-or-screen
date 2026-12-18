@@ -38,6 +38,32 @@ def matched_difference(baseline, candidate, speakers):
     return fp, lo, hi
 
 
+def early_layers(split, path, recipe):
+    """Exploratory paired changes. No correction for selecting from six layers."""
+    x = load_features(split, path)
+    rows = stimulus_rows(split)
+    reference = predict(x, path, recipe, 7)
+    indices = event_indices(split)
+    for layer in range(1, 7):
+        candidate = predict(x, path, recipe, layer)
+        for event, ix in indices.items():
+            base = reference.subset(ix).decisions()
+            new = candidate.subset(ix).decisions()
+            record = dict(
+                split=split, channel=path, event=event, training=recipe, layer=layer
+            )
+            for name, d, low, high in changes(base, new, [rows[i] for i in ix]):
+                record.update(
+                    {name + "_change": d, name + "_low": low, name + "_high": high}
+                )
+            record["groups_improved"] = sum(
+                new[0][FOLDS == f].sum() < base[0][FOLDS == f].sum()
+                and new[1][FOLDS == f].sum() >= base[1][FOLDS == f].sum()
+                for f in range(4)
+            )
+            yield record
+
+
 def compare(selected, validation):
     deltas, groups = [], []
     for pick in selected:
@@ -109,6 +135,19 @@ def compare(selected, validation):
                 )
     save("layer_changes", deltas)
     save("layer_folds", groups)
+    save(
+        "early_layers",
+        [
+            r
+            for s in ("test", "fresh", "check")
+            for channel, recipe in [
+                ("band", "mixed"),
+                ("mulaw", "mixed"),
+                ("mulaw", "specialist"),
+            ]
+            for r in early_layers(s, channel, recipe)
+        ],
+    )
 
 
 if __name__ == "__main__":
