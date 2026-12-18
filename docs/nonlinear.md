@@ -1,6 +1,6 @@
-# Can a small neural network reduce false alarms?
+# Neural network results for layers 2, 3 and 6
 
-**It reduced false alarms on G.711, but it missed more scream replays on both large tests.** I repeated the training twice with different random seeds. The same tradeoff appeared each time.
+I trained the network three times with different random seeds. On both large G.711 tests, each run produced fewer false alarms than layer 7 and missed more scream replays.
 
 A false alarm means the model labeled a clip as a TV replay when I had added no TV filter. Detection measures how often it recognized a simulated replay. I wanted fewer false alarms for both sounds while keeping at least as many detections for each.
 
@@ -19,11 +19,11 @@ I compared the network with layer 7 and with the earlier linear classifier on la
 
 The network caught 88 fewer scream replays than layer 7 on the first set and 170 fewer on the second. On the second set, scream detection fell in all four groups of held-out TV brands.
 
-The main run met all four goals on the 80 new recordings. Neither repeat did. On the new screams, the repeats gave false alarm rates of 54.6% and 52.7%, both above layer 7 at 50.5%.
+On the 80 new recordings, only the first run reduced false alarms and retained at least as many detections as layer 7 for both sounds. On the new screams, the repeats gave false alarm rates of 54.6% and 52.7%, both above layer 7 at 50.5%.
 
-### Did the hidden layer help?
+### Comparison with logistic regression
 
-This comparison changes the classifier while keeping the same inputs. Each cell gives the rate for the combined linear classifier followed by the rate for the network.
+I kept the inputs fixed and changed the classifier. Each cell gives the rate for the combined linear classifier followed by the rate for the network.
 
 | Recordings per sound | Sound | False alarms | Replay detection |
 |---|---|---:|---:|
@@ -34,9 +34,9 @@ This comparison changes the classifier while keeping the same inputs. Each cell 
 | 40 new | Gunshot | 58.3% → 54.1% | 87.7% → 86.0% |
 | 40 new | Scream | 62.8% → 48.9% | 82.5% → 79.8% |
 
-The network made fewer false alarms and caught fewer replays in every row. It did rank scream replays above reference clips more often. On the largest set, scream AUROC rose from 0.686 to 0.703. That improvement did not carry through to the number of replays caught at the fixed cutoff.
+The network produced fewer false alarms and detected fewer replays in every row. On the largest set, the AUROC for screams rose from 0.686 to 0.703 even though detection fell at the fixed cutoff.
 
-### How certain are the differences?
+### Uncertainty in scream detection
 
 I resampled speakers and TV brands together 4,000 times, keeping each comparison paired. These are 95% intervals for the change in scream detection, in percentage points. They cover variation in the evaluation sample for the main run. They do not include variation from training.
 
@@ -46,17 +46,17 @@ I resampled speakers and TV brands together 4,000 times, keeping each comparison
 | 128 | −4.0 (−7.9 to +0.2) | −3.7 (−8.0 to −0.1) |
 | 40 new | +7.0 (−2.4 to +17.1) | −2.7 (−7.2 to +1.0) |
 
-On the 80 new recordings all four intervals against layer 7 include zero. The observed gain on that set is too uncertain to establish that it will hold up.
+On the 80 new recordings, all four intervals against layer 7 include zero.
 
-### Could one cutoff change fix it?
+### Cutoff adjustment across sets
 
-I checked this after scoring, using the test labels. On the first set I had to shift the cutoffs by more than −0.2934 to keep gunshot false alarms below layer 7. On the second set the shift had to be at most −0.3504 to keep as many scream detections as layer 7. No single shift met both requirements. This check concerns the main network and the same shift applied to all four cutoffs.
+After scoring, I used the test labels to check whether one adjustment could work on both large sets. On the first set I had to shift the cutoffs by more than −0.2934 to keep gunshot false alarms below layer 7. On the second set the shift had to be at most −0.3504 to keep as many scream detections as layer 7. No single shift met both requirements. This check concerns the main network and the same shift applied to all four cutoffs.
 
-## What happened on another codec?
+## AMR-NB with the G.711 classifier
 
 I passed the same clips through AMR-NB and left the G.711 weights and cutoffs unchanged. On the first set the network met all four goals against layer 7. On the 80 new recordings it caught more replays but gunshot false alarms rose from 30.6% to 41.2% and scream false alarms rose from 37.2% to 46.4%.
 
-## What I tested
+## Test setup
 
 - I kept the [encoder and audio simulation](method.md) fixed. The network took 6,144 features from layers 2, 3 and 6. It had one hidden layer with 32 ReLU units, 20% dropout during training and one output. A single cutoff per group served both sounds.
 - I used 33 simulated profiles from 19 brands. For each fit I excluded the entire test group of brands from training, epoch selection and calibration. I reused the profiles from the linear experiment. These are simulated TV responses, with no physical TV or phone recordings.

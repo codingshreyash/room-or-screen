@@ -1,6 +1,6 @@
-# How the test works
+# How I built the telephone test
 
-## Make one pair
+## Audio pairs
 
 1. Take two seconds of speech. Take two seconds from a recording labeled gunshot or scream.
 2. Apply one measured room response to the background sound.
@@ -8,11 +8,11 @@
 4. Set each background to 6 dB below the speech. Add each one to the same speech.
 5. Pass both mixes through the same telephone channel. Score each mix on its own.
 
-The reference has no added TV filter. The replay has one. A high score means the probe thinks it heard a replay. The probe never sees the other half of the pair when it makes a decision.
+I call the mix without the TV filter the *reference* and the filtered mix the *replay*. The classifier, or probe, scores each mix independently. A higher score means it’s more likely to classify the mix as a replay.
 
-Only the background gets the room response. Holding the voice and background level fixed removes two easy ways to guess the label. If a mix could clip, reduce the gain for the entire group. One group in the additional check needed this change. A real microphone can also pick up echoes of the voice. Some source clips may already contain broadcast audio.
+I applied the room response only to the background. I kept the voice and the background level the same in both mixes so the probe couldn’t use either to guess the label. In one group in the additional check, I reduced the gain on every mix to prevent clipping. A real microphone can also pick up echoes of the voice. Some source clips may already contain broadcast audio.
 
-## Keep the test separate
+## Training and test sets
 
 | Set | Gunshots | Screams | Room responses | Foreground speakers |
 |---|---:|---:|---:|---:|
@@ -23,9 +23,9 @@ Only the background gets the room response. Holding the voice and background lev
 
 Each row has distinct event files and speech excerpts. One gunshot and one scream share each speech excerpt. The training speakers never appear in a test. A room ID identifies one response file. Two files can come from the same building.
 
-For training, use three rooms per event. Each event and room give one reference and four replays. This makes 360 references and 1,440 replays per fit. One replay always uses the AVS325KS. Pick the other three from three different groups of brands.
+I used three rooms per event for training. Each event and room give one reference and four replays. This makes 360 references and 1,440 replays per fit. One replay always uses the AVS325KS. I picked the other three from three different groups of brands.
 
-For testing, split 33 TV profiles from 19 brands into four groups. Fit a separate probe for each group. Leave every TV from that group out of training and cutoff selection. Each probe sees 23 to 27 training profiles, including the common AVS325KS. That common TV never appears in the test.
+I split 33 TV profiles from 19 brands into four groups and fit one probe per group. I excluded every TV in the test group from training and cutoff selection. Each probe sees 23 to 27 training profiles, including the common AVS325KS. That common TV never appears in the test.
 
 Each test event uses one room. Score its 33 replays with the appropriate held-out probes. Score its reference with the same probes. Average rates over TV profiles. Each profile has equal weight. The same reference score repeats within a group. For example, the original test has 40 distinct gunshot references, even though it has 1,320 gunshot replays.
 
@@ -44,15 +44,15 @@ Each coded path starts with a new encoder and decoder. Add 100 ms of silence on 
 
 [PyAV](https://pyav.org/) runs the G.711, G.722 and Opus codecs. [OpenCORE](https://sourceforge.net/projects/opencore-amr/) runs AMR-NB. See the format descriptions for [G.711 and G.722](https://www.rfc-editor.org/rfc/rfc3551.html), [Opus](https://www.rfc-editor.org/rfc/rfc7587.html) and [AMR](https://www.rfc-editor.org/rfc/rfc4867.html). The test omits packet loss, phone microphones, automatic gain control and noise suppression.
 
-## Fit the probes
+## Classifiers
 
-Keep [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) fixed. Read layer 7. For each feature, take the mean and standard deviation over valid frames. This gives 2,048 numbers per mix. Fit a logistic regression with standardized inputs, balanced classes and C = 0.01. One probe handles both sounds.
+I froze [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) and took the mean and standard deviation of each layer 7 feature over valid frames. That gave me 2,048 numbers per mix. I fit one logistic regression for both sounds, with standardized inputs, balanced classes and C = 0.01.
 
 The clean probe uses uncoded mixes. The mixed probe uses four paths in equal numbers. Each training event gets three different paths across its three rooms. The reference and all replays for a room use the same path. The specialist uses one channel for every mix. Only the filter specialist trains on `band`. On AMR-NB, use the G.711 specialist without fitting to AMR-NB.
 
 The [test plan](protocol.md) defines the main comparison and cutoff rules. For the two calibrated rules, score each training speaker with a probe that excluded that speaker. Choose one cutoff per channel and outer fold across both sounds. The clean and mixed probes use G.711 calibration for the filter and AMR-NB. Each specialist uses its own training path. A score must exceed the cutoff to count as a replay.
 
-## Read the estimates
+## Metrics and uncertainty
 
 A false alarm means a reference got a replay label. Detection is the fraction of simulated replays that got that label. AUROC measures how often a replay ranks above a reference for the same TV and sound type. Ties count as half. Average AUROC across TVs.
 

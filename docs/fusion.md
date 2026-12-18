@@ -1,8 +1,8 @@
-# Do layers 2, 3 and 6 work better together?
+# Combining layers 2, 3 and 6 on G.711
 
-**They reduced false alarms for both sounds on G.711. They also missed more scream replays.** I tried a second cutoff on new clips. That narrowed the gap to 14 fewer scream detections out of 4,224 comparisons.
+I combined layers 2, 3 and 6 to see if I could reduce false alarms without losing replay detections. False alarms fell for both sounds on G.711, but the combined classifier missed more scream replays than layer 7. With a lower cutoff on a second set of clips, it missed 14 more out of 4,224.
 
-I counted a false alarm when the classifier called a clip a TV replay even though I had added no TV filter. I counted a detection when it caught a simulated replay. The goal was to reduce false alarms for each sound while catching at least as many replays of each sound as layer 7.
+I counted a false alarm when the classifier called a clip a TV replay even though I had added no TV filter. I counted a detection when it caught a simulated replay.
 
 ## First test on G.711 µ-law
 
@@ -26,7 +26,7 @@ I also averaged the scores of three separate classifiers. This reduced false ala
 
 ## Second test on G.711
 
-After the first test, I chose a rule that made it easier to label a clip as a replay. I set the new cutoff from training speakers before scoring another 128 gunshots and 128 screams. This set used eight other speakers and eight other room responses. The baseline changed because the clips changed.
+I lowered the cutoff to catch more scream replays. I set it using scores from training speakers before testing another 128 gunshots and 128 screams. This set used eight other speakers and eight other room responses. The baseline changed because the clips changed.
 
 | Sound | Classifier | False alarms | Detection |
 |---|---|---:|---:|
@@ -39,16 +39,16 @@ After the first test, I chose a rule that made it easier to label a clip as a re
 
 At the lower cutoff the classifier caught 3,411 scream replays. Layer 7 caught 3,425. The estimated change was −0.33 percentage points. The 95% interval went from −6.1 to +5.2 points. All four intervals for the lower cutoff include zero. I can't conclude that it will preserve detection on new clips.
 
-## How much does the cutoff matter?
+## Cutoffs chosen with test labels
 
-After scoring, I used the answers to find one adjustment per test set that kept at least as many replay detections as layer 7 for **both** sounds. I applied the same adjustment to every group of brands and both sounds within a set.
+I used the test labels to find one cutoff adjustment per set that retained at least as many replay detections as layer 7 for both sounds. I applied the same adjustment to every group of brands and both sounds within a set.
 
 | Set | Gunshot false alarms | Gunshot detection | Scream false alarms | Scream detection |
 |---|---:|---:|---:|---:|
 | First | 50.7% | 83.2% | 51.4% | 74.4% |
 | Second | 59.3% | 87.1% | 60.3% | 81.1% |
 
-**No single adjustment worked on both sets.** To reduce gunshot false alarms on the first set, the score adjustment had to be greater than −0.4141. To retain scream detections on the second set, it had to be at most −0.4705. These ranges do not overlap. This rules out one uniform shift to the original cutoffs for these clips. Other ways to calibrate the scores remain open.
+To reduce gunshot false alarms on the first set, the score adjustment had to be greater than −0.4141. To retain scream detections on the second set, it had to be at most −0.4705. The ranges don’t overlap, so I couldn’t use the same adjustment for both sets.
 
 ## Other channels
 
@@ -57,7 +57,7 @@ I used the first set of clips for these checks.
 - **AMR-NB** was absent from training. I used the G.711 models and cutoffs unchanged. Gunshot false alarms fell from 39.9% to 34.4% and detection rose from 63.5% to 69.9%. Scream false alarms barely changed, from 39.9% to 39.8%, and detection rose from 60.0% to 63.5%.
 - **Filter only** reproduces the 300–3,400 Hz channel from the earlier 82.1% result. That earlier result used 40 gunshots and a classifier trained on uncoded audio. Here I compared two classifiers trained with a mix of codecs. Gunshot false alarms rose from 56.9% to 59.1% and detection rose from 78.5% to 85.2%. Scream false alarms fell from 59.9% to 54.9% and detection stayed near 76.5%.
 
-## How I ran it
+## Classifier and cutoff selection
 
 I kept the Nemotron ASR encoder fixed. I joined the 2,048 features from each layer and fit one logistic regression to all 6,144 features. I standardized the inputs on the training set and used balanced class weights. I divided the original regularization parameter C of 0.01 by three because the input width tripled.
 

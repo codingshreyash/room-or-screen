@@ -1,8 +1,8 @@
-# What changed on the telephone channels?
+# Telephone codec results at layer 7
 
 ## Original test
 
-Each cell gives **false alarms / replays detected** at the default cutoff. Lower is better for the first number. Higher is better for the second. Each row uses the same 40 gunshots or 40 screams. A mixed probe saw clean, G.711, G.722 and Opus audio during training.
+I tested both classifiers on the same 40 gunshots and 40 screams. I trained the clean classifier on uncoded audio and the mixed classifier on clean, G.711, G.722 and Opus audio. Each cell gives **false alarms / replays detected** at the default cutoff.
 
 | Channel | Gunshots, clean | Gunshots, mixed | Screams, clean | Screams, mixed |
 |---|---:|---:|---:|---:|
@@ -16,22 +16,22 @@ The original 82.1% figure came from the filter alone. Adding G.711 changes the t
 
 On the filter test, mixed training reduced gunshot false alarms by 21.3 percentage points. It also reduced replay detection by 14.0 points. The approximate 95% intervals for these reductions were 5.5 to 38.6 points and 5.1 to 23.3 points.
 
-AMR-NB stayed out of training. The 7.2% false alarm rate looks good until you see that the probe missed four out of five simulated gunshot replays. On 30 fresh gunshots, the mixed probe gave 16.9% false alarms and detected 31.5% of replays. Its AUROC was 0.622, close to 0.623 for the clean probe.
+I kept AMR-NB out of training. On AMR-NB, the mixed probe had a 7.2% false alarm rate and missed four out of five simulated gunshot replays. On 30 fresh gunshots, the mixed probe gave 16.9% false alarms and detected 31.5% of replays. Its AUROC was 0.622, close to 0.623 for the clean probe.
 
 ## Equal detection
 
-Use the test labels to find the point where each probe catches the same number of replays. This is a diagnostic. The cutoff is unknown for a future recording.
+I used the test labels to find a cutoff for each probe that matched the clean probe’s replay count. I wouldn’t have those labels on a new recording.
 
 | Original gunshots | Detection target | Clean false alarms | Mixed false alarms | Channel specialist false alarms |
 |---|---:|---:|---:|---:|
 | Filter only | 94.3% | 82.1% | 81.5% | 78.9% |
 | G.711 µ-law | 85.8% | 71.1% | 65.7% | 59.5% |
 
-On the filter test, almost all of the apparent gain from mixed training disappears at equal detection. We saw the same pattern on 160 additional gunshots in 32 other rooms. At the original cutoff, mixed training reduced false alarms from 89.8% to 66.8%. Detection fell from 95.3% to 83.8%. At equal detection, the false alarm rates were 89.8% and 89.2%.
+At equal detection, the difference in false alarms on the filter test was 0.6 percentage points. I repeated the test on 160 additional gunshots with 32 other room responses. At the original cutoff, mixed training reduced false alarms from 89.8% to 66.8%. Detection fell from 95.3% to 83.8%. At equal detection, the false alarm rates were 89.8% and 89.2%.
 
 ## G.711 with a cutoff set on training audio
 
-After the first comparison, we trained a probe only on G.711. We used its training scores to choose a cutoff that aims to keep 80% of replays. We compared this probe with the original clean probe at zero. This changes both training and cutoff. We fixed both choices before the additional check.
+I then trained a probe on G.711 alone and used training scores to set a cutoff targeting 80% replay detection. I compared it with the clean probe at zero. Both the training audio and the cutoff differ between the probes. I fixed both choices before the additional test.
 
 | G.711 set | Clean false alarms | Specialist false alarms | Clean detection | Specialist detection |
 |---|---:|---:|---:|---:|
@@ -46,9 +46,9 @@ On the 160 additional gunshots, false alarms fell by 13.1 percentage points. The
 
 At equal detection of 88.9% on these additional gunshots, the G.711 specialist gave 68.8% false alarms. The clean probe gave 75.7%. This result uses test labels to match detection.
 
-### Which TVs were difficult?
+### Results by held-out TV brand group
 
-Each row below uses the same 160 additional gunshots on G.711. The reference never goes through a TV. Its score can change across rows because each row uses a different fitted probe.
+Each row below uses the same 160 additional gunshots on G.711. I used the same reference clips without a TV filter in every row. Their scores can change because I fit a separate probe for each group.
 
 | Held-out group | Profiles | Clean false alarms | Specialist false alarms | Clean detection | Specialist detection |
 |---|---:|---:|---:|---:|---:|

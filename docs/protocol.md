@@ -1,6 +1,6 @@
-# Test plan
+# Test plan for telephone codecs
 
-The main question is whether a probe that hears coded audio during training makes fewer false replay calls. Keep the old test clips and the old decision threshold for that comparison. Report replay detection beside the false alarm rate.
+I want to see whether training on telephone audio reduces false alarms. I’ll keep the original clips and cutoff for this comparison and report replay detection alongside false alarms.
 
 ## Fixed choices
 
@@ -13,16 +13,16 @@ The main question is whether a probe that hears coded audio during training make
 
 ## Threshold checks
 
-The default cutoff of zero can be a poor fit for a new channel. Test two other policies. Both use scores from four validation folds split by training speaker. Each validation score comes from a model that excluded that speaker.
+I’ll also test two ways to set the cutoff for each channel. Both use scores from four validation folds split by training speaker. Each validation score comes from a model that excluded that speaker.
 
 1. To limit false alarms, take the 90th percentile of reference scores.
 2. To retain more detections, take the 20th percentile of replay scores.
 
 Use the nearest higher or lower observed score, respectively. Use the G.711 cutoffs for the filter-only test and for AMR-NB. For the other codecs, use cutoffs from the corresponding training path. A cutoff is shared across sound types. It can miss its target on new data.
 
-Compare the same policies on the clean probe. This separates a change in the decision rule from a change in the learned scores. Use AUROC to check ranking across all cutoffs. No policy in this experiment is a call-handling rule.
+Apply both cutoff rules to the clean probe as well, so I can separate the effect of the cutoff from the effect of training. Use AUROC to check ranking across all cutoffs. I wouldn’t use these cutoffs to set call priority.
 
-## Additional check after the first results
+## Follow-up on 320 additional clips
 
 The G.711 specialist gave different results on the original and fresh clips. Freeze all fits and cutoffs. Test another 160 gunshots and 160 screams. Use 32 other room responses, new speech excerpts from the same 16 test speakers and the same TV folds. Use the training partition of AudioSet-Strong-10 as a source of unused recordings. Exclude all source IDs used by earlier tests or training.
 
