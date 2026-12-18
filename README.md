@@ -85,6 +85,12 @@ I kept all 26 frames from layers 2, 3 and 6 and trained a small convolutional ne
 
 When I used the test labels to match the earlier replay detection rates, false alarms fell for gunshots and rose for screams in all three runs. A network that processed one frame at a time also improved the gunshot result. [Frame order and cutoff tests](docs/temporal.md).
 
+## Does weighting the frames help?
+
+I let a small network give more weight to some of the 26 frames from layers 2, 3 and 6. I compared it with the same network trained with equal frame weights. On G.711, gunshot false alarms fell from 42.3% to 40.9% and scream false alarms fell from 47.4% to 44.5%. Replay detection also fell, from 81.2% to 80.0% for gunshots and from 72.4% to 70.8% for screams.
+
+I tried two ways to weight the frames, three seeds and two cutoff rules. None reduced both false alarm rates and kept both detection rates on the combined sets for either codec. [Attention results and cutoff checks](docs/attention.md).
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -115,3 +121,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To repeat the adversarial training experiment, run `make adversarial` after setup.
 - To try separate penalties for gunshots and screams, run `make separate` after setup.
 - To train the temporal CNN and the one-frame control, run `make temporal` after setup. The frame files use an additional 23 GiB.
+- To test shared and per-feature attention, run `make attention` after setup. It reuses the same frame files.
