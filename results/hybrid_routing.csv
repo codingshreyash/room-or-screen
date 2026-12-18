@@ -1,0 +1,9 @@
+channel,event,kind,sources,comparisons,correct,accuracy
+mulaw,Gunshot,reference,702,23166,21666,0.9352499
+mulaw,Gunshot,replay,702,23166,21712,0.9372356
+mulaw,Screaming,reference,702,23166,21179,0.9142277
+mulaw,Screaming,replay,702,23166,20698,0.8934646
+amr,Gunshot,reference,414,13662,13102,0.9590104
+amr,Gunshot,replay,414,13662,13241,0.9691846
+amr,Screaming,reference,414,13662,11565,0.8465086
+amr,Screaming,replay,414,13662,11051,0.808886

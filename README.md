@@ -91,6 +91,12 @@ I let a small network give more weight to some of the 26 frames from layers 2, 3
 
 I tried two ways to weight the frames, three seeds and two cutoff rules. None reduced both false alarm rates and kept both detection rates on the combined sets for either codec. [Attention results and cutoff checks](docs/attention.md).
 
+## Should gunshots and screams use different weights?
+
+I used attention for screams. For gunshots I gave more weight to sudden increases in the frame features. A separate classifier chose the rule for each clip.
+
+On G.711 the model caught 263 more scream replays and missed 161 more gunshot replays than equal weighting. It made 44 more gunshot false alarms and one more scream false alarm across 23,166 comparisons per sound. Even when I supplied the correct sound type, no run met all four goals on the combined sets. [Results for both codecs and the cutoff checks](docs/hybrid.md).
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -122,3 +128,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To try separate penalties for gunshots and screams, run `make separate` after setup.
 - To train the temporal CNN and the one-frame control, run `make temporal` after setup. The frame files use an additional 23 GiB.
 - To test shared and per-feature attention, run `make attention` after setup. It reuses the same frame files.
+- To test attention for screams and transient pooling for gunshots, run `make hybrid` after setup.
