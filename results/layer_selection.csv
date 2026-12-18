@@ -1,0 +1,3 @@
+channel,training,metric,layer
+band,mixed,fp_at_clean7,3
+mulaw,specialist,fp_at_same7,6
