@@ -49,10 +49,10 @@ def measures(h, y, cut):
     return result
 
 
-def diagnose(method, seed):
+def diagnose(method, seed, controls=CONTROLS):
     with np.load(FITS / f"{method}-{seed}.npz") as saved:
         p = dict(saved)
-    for split in CONTROLS:
+    for split in controls:
         raw = np.load(OUT / f"{split}.npy")
         x = np.concatenate([raw[k - 1] for k in LAYERS], axis=-1).astype(float)
         rows = records(split)

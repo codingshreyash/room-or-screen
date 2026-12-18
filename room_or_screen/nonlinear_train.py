@@ -33,7 +33,9 @@ def network(dim):
     )
 
 
-def fit(x, seed, epochs, validation=None, *, auxiliary=None, projection=None):
+def fit(
+    x, seed, epochs, validation=None, *, auxiliary=None, projection=None, adversary=None
+):
     # Each row holds the same event, voice and room under five conditions.
     torch.manual_seed(seed)
     mean = x.mean((0, 1))
@@ -47,6 +49,10 @@ def fit(x, seed, epochs, validation=None, *, auxiliary=None, projection=None):
         if validation is not None:
             held = remove(held)
     model = network(z.shape[-1])
+    if adversary is not None:
+        # Preserve the original initialization, dropout and minibatch sequences.
+        with torch.random.fork_rng(devices=[]):
+            identity = adversary(mean, scale)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.0005, weight_decay=0.01)
     targets = torch.tensor([0, 1, 1, 1, 1], dtype=z.dtype)
     loss_fn = nn.BCEWithLogitsLoss(weight=torch.tensor([4.0, 1, 1, 1, 1]) / 1.6)
@@ -60,6 +66,8 @@ def fit(x, seed, epochs, validation=None, *, auxiliary=None, projection=None):
             loss = loss_fn(logits, targets.expand_as(logits))
             if auxiliary is not None:
                 loss = loss + 0.5 * auxiliary(hidden, logits)
+            if adversary is not None:
+                loss = loss + identity(model, hidden, indices, epoch)
             loss.backward()
             optimizer.step()
         if validation is not None and epoch in EPOCHS:
@@ -92,7 +100,9 @@ def sound_auc(scores, labels):
     return auc
 
 
-def fit_seed(seed, x, speakers, method="mlp", auxiliary=None, projection=None):
+def fit_seed(
+    seed, x, speakers, method="mlp", auxiliary=None, projection=None, adversary=None
+):
     labels = training_labels()
     splits = list(GroupKFold(4).split(np.arange(len(x)), groups=speakers))
     with np.load(checkpoint("mulaw", 7)) as baseline:
@@ -104,17 +114,21 @@ def fit_seed(seed, x, speakers, method="mlp", auxiliary=None, projection=None):
         begin = monotonic()
         train = x[:, columns(fold)]
         held = np.full((len(EPOCHS), *train.shape[:2]), np.nan)
+
+        def options(indices):
+            return dict(
+                auxiliary=auxiliary,
+                projection=partial(projection, indices)
+                if projection is not None
+                else None,
+                adversary=partial(adversary, indices, fold)
+                if adversary is not None
+                else None,
+            )
+
         for a, b in splits:
             assert set(speakers[a]).isdisjoint(speakers[b])
-            project = partial(projection, a) if projection is not None else None
-            held[:, b] = fit(
-                train[a],
-                seed,
-                max(EPOCHS),
-                train[b],
-                auxiliary=auxiliary,
-                projection=project,
-            )
+            held[:, b] = fit(train[a], seed, max(EPOCHS), train[b], **options(a))
         assert np.isfinite(held).all()
         auc = np.array([sound_auc(scores, labels) for scores in held])
         pick = int(auc.min(axis=1).argmax())
@@ -129,12 +143,7 @@ def fit_seed(seed, x, speakers, method="mlp", auxiliary=None, projection=None):
                     selected=int(i == pick),
                 )
             )
-        project = (
-            partial(projection, np.arange(len(train)))
-            if projection is not None
-            else None
-        )
-        params = fit(train, seed, EPOCHS[pick], auxiliary=auxiliary, projection=project)
+        params = fit(train, seed, EPOCHS[pick], **options(np.arange(len(train))))
         common = shared_cutoff(old[fold], held[pick], labels, limits[fold])
         result.append(
             dict(**params, validation=held[pick], preserve=common, epochs=EPOCHS[pick])
@@ -159,7 +168,7 @@ def fit_seed(seed, x, speakers, method="mlp", auxiliary=None, projection=None):
     return rows
 
 
-def run(method="mlp", auxiliary=None, projection=None):
+def run(method="mlp", auxiliary=None, projection=None, adversary=None):
     OUT.mkdir(exist_ok=True)
     source = {r["source"]: r for r in table("sources")}
     speakers = np.array([source[r["source"]]["speaker"] for r in table("train")])
@@ -170,7 +179,9 @@ def run(method="mlp", auxiliary=None, projection=None):
         [
             r
             for seed in SEEDS
-            for r in fit_seed(seed, x, speakers, method, auxiliary, projection)
+            for r in fit_seed(
+                seed, x, speakers, method, auxiliary, projection, adversary
+            )
         ],
     )
 

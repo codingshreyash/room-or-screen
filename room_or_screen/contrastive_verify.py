@@ -47,7 +47,7 @@ def verify():
     verify_tables(nets, cuts, SETS, totals, groups, prior, changes)
 
 
-def verify_tables(nets, cuts, sets, totals, groups, prior, changes):
+def verify_tables(nets, cuts, sets, totals, groups, prior, changes, *, extra=None):
     actual = {}
     for split, paths in sets.items():
         labels = np.array([r["label"] for r in records(split)])
@@ -58,6 +58,8 @@ def verify_tables(nets, cuts, sets, totals, groups, prior, changes):
             if ("linear", "", "preserve") in cuts:
                 data["linear", ""] = old["joint"]
             data.update({model: replay(x, params) for model, params in nets.items()})
+            if extra is not None:
+                extra(split, path, data, labels, cuts)
             for model, scores in data.items():
                 for sound in np.unique(labels):
                     ref, tv = scores[:, :, labels == sound]

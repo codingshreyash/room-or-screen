@@ -95,3 +95,16 @@ cue-score:
 	$(PY) -m room_or_screen.cue_verify
 
 cues: inputs test cue-inputs cue-fit cue-score
+
+.PHONY: adversarial adversarial-inputs adversarial-fit adversarial-score
+adversarial-inputs:
+	$(PY) -m room_or_screen.adversarial_inputs
+
+adversarial-fit:
+	$(PY) -m room_or_screen.adversarial_train
+
+adversarial-score:
+	$(PY) -m room_or_screen.adversarial_eval
+	$(PY) -m room_or_screen.adversarial_verify
+
+adversarial: inputs test adversarial-inputs adversarial-fit adversarial-score

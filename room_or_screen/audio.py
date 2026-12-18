@@ -15,7 +15,14 @@ CACHE = ROOT / "cache"
 INPUT = CACHE / "input"
 LENGTH = 32000
 ANCHOR = "AVS325KS"
-EXTRA_SETS = {"confirm": 384, "second": 256, "reserve": 80, "paired": 240, "cues": 80}
+EXTRA_SETS = {
+    "confirm": 384,
+    "second": 256,
+    "reserve": 80,
+    "paired": 240,
+    "cues": 80,
+    "adversarial": 44,
+}
 
 
 def table(name):

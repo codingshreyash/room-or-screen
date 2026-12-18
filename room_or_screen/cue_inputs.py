@@ -68,17 +68,18 @@ def conditions(split):
             yield dict(a, room=b["room"])
 
 
-def encode(encoder, split, name, rows):
+def encode(encoder, split, name, rows, *, references_only=True):
     dest = OUT / f"{name}.npy"
     if dest.exists():
         return
-    audio = stimuli(split, assignments=rows, references_only=True)
+    audio = stimuli(split, assignments=rows, references_only=references_only)
     parts = [
         encoder([channel(x, mode="mulaw") for x in batch])
         for batch in batched(audio, 32)
     ]
     data = np.concatenate(parts, axis=1)
-    assert data.shape == (7, len(rows), 2048)
+    variants = 1 if references_only else (6 if split == "train" else 34)
+    assert data.shape == (7, len(rows) * variants, 2048)
     with dest.with_suffix(".partial").open("wb") as f:
         np.save(f, data)
     dest.with_suffix(".partial").replace(dest)

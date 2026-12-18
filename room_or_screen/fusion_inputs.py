@@ -16,7 +16,11 @@ def verify_inputs(split):
     for field in ("utterance", "source", "sha256"):
         assert {r[field] for r in new}.isdisjoint(r[field] for r in old)
     # The later sets use different speech from the 40 evaluation speakers.
-    prior_speakers = table("sources") if split in ("reserve", "paired", "cues") else old
+    prior_speakers = (
+        table("sources")
+        if split in ("reserve", "paired", "cues", "adversarial")
+        else old
+    )
     assert {r["speaker"] for r in new}.isdisjoint(r["speaker"] for r in prior_speakers)
     assert len(new) == len({r["sha256"] for r in new}) == EXTRA_SETS[split]
     files = {r["path"]: (EVENTS + quote(r["path"]), r["sha256"]) for r in new}

@@ -16,7 +16,7 @@ from .nonlinear_eval import POLICIES
 from .nonlinear_verify import load_models
 
 
-def verify_swaps(nets):
+def verify_swaps(nets, controls=CONTROLS, source="cue_swaps"):
     # Permute the eight mixes directly, independently of the scoring code.
     swaps = dict(
         event=[1, 0, 7, 6, 5, 4, 3, 2],
@@ -24,9 +24,9 @@ def verify_swaps(nets):
         room=[3, 6, 5, 0, 7, 2, 1, 4],
     )
     same_event = [5, 4, 3, 2, 1, 0, 7, 6]
-    stats = {key(dict(r, channel="mulaw")): r for r in read("cue_swaps")}
-    assert len(stats) == 72
-    for split in CONTROLS:
+    stats = {key(dict(r, channel="mulaw")): r for r in read(source)}
+    assert len(stats) == len(nets) * len(controls) * 2 * len(POLICIES)
+    for split in controls:
         x = np.load(OUT / f"{split}.npy")
         pairs = comparison_pairs(split)
         original = features(split, "mulaw")[:, pairs.ravel(), 0, :]
@@ -75,7 +75,9 @@ def verify_swaps(nets):
                         flip = (dec != dec[:, :, order])[FOLDS].double().mean().item()
                         shift = (norm - norm[:, :, order]).abs()[FOLDS].mean().item()
                         check(row, **{name + "_flip": flip, name + "_shift": shift})
-    print("Verified 72 swap diagnostics and original references.", flush=True)
+    print(
+        f"Verified {len(stats)} swap diagnostics and original references.", flush=True
+    )
 
 
 def verify():
