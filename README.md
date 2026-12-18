@@ -53,6 +53,14 @@ I replaced the linear classifier with a network that has 32 hidden units. On the
 
 On 80 new recordings, the network reduced false alarms and detected more replays than layer 7 for both sounds. I couldn’t reproduce that result with two other random seeds. [Results for all three runs](docs/nonlinear.md).
 
+## Training on matched pairs
+
+I trained the network to group TV replays of the same sound together and separate them from the matching clip without a TV filter. At test time it heard one clip at a time.
+
+On 120 new gunshots and 120 new screams, one of the two cutoffs reduced false alarms and preserved replay detection for both sounds compared with layer 7. All three runs met that goal with this cutoff. None did on the three earlier G.711 sets.
+
+Compared with the same network trained without the extra loss, the contrastive network caught more scream replays on the new clips. It also raised scream false alarms from 45.2% to 49.7%. [Results for matched pairs](docs/contrastive.md).
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -78,3 +86,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To test all 24 layers, run `make layers` after setup. Allow 18 GB of free space.
 - To combine layers 2, 3 and 6, run `make fusion` after setup. Allow 22 GB of free space.
 - To train the small neural network and compare it with both linear classifiers, run `make nonlinear` after setup.
+- To repeat the matched pair experiments, run `make contrastive` after setup.
