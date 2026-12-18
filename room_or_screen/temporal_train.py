@@ -15,6 +15,16 @@ from .nonlinear_train import EPOCHS, OUT, SEEDS, WIDTH, fit_seed
 from .temporal_inputs import DIM, frame_file
 
 KERNELS = {"temporal": 3, "pointwise": 1}
+ATTENTION = {"attention": 1, "channelwise": WIDTH}
+
+
+def weighted_stats(z, weights):
+    """Weighted population moments across the valid frames of each clip."""
+    mean = (weights * z).sum(-2)
+    variance = (weights * (z - mean.unsqueeze(-2)).square()).sum(-2)
+    # Avoid the singular sqrt gradient on features that are zero for every frame.
+    std = variance.clamp_min(1e-16).sqrt().masked_fill(variance == 0, 0)
+    return torch.cat((mean, std), dim=-1)
 
 
 def convolve(x, layer):
@@ -29,19 +39,35 @@ def convolve(x, layer):
 
 
 class TemporalCNN(nn.Module):
-    def __init__(self, kernel, dim=DIM):
+    def __init__(self, kernel, dim=DIM, *, scores=0):
         super().__init__()
         self.project = nn.Linear(dim, WIDTH)
         self.first = nn.Conv1d(WIDTH, WIDTH, kernel, padding=kernel // 2)
         self.second = nn.Conv1d(WIDTH, WIDTH, kernel, padding=kernel // 2)
         self.drop = nn.Dropout(0.2)
         self.output = nn.Linear(2 * WIDTH, 1)
+        self.attention = None
+        if scores:
+            if scores not in (1, WIDTH) or kernel != 1:
+                raise ValueError(
+                    "Attention requires a one-frame model and 1 or 32 scores"
+                )
+            # Keep the same dropout masks and batch order as the pointwise control.
+            with torch.random.fork_rng(devices=[]):
+                self.attention = nn.Sequential(
+                    nn.Linear(WIDTH, 16), nn.Tanh(), nn.Linear(16, scores, bias=False)
+                )
+                nn.init.zeros_(self.attention[-1].weight)
 
     def forward(self, x):
         h = F.relu(self.project(x))
         y = F.relu(convolve(h, self.first))
         z = F.relu(h + convolve(y, self.second))
-        hidden = torch.cat([z.mean(-2), z.std(-2, correction=0)], dim=-1)
+        if self.attention is None:
+            hidden = torch.cat([z.mean(-2), z.std(-2, correction=0)], dim=-1)
+        else:
+            weights = self.attention(z).softmax(dim=-2)
+            hidden = weighted_stats(z, weights)
         return hidden, self.output(self.drop(hidden)).squeeze(-1)
 
 
@@ -68,13 +94,15 @@ def normalize_frames(frames, ids, mean, scale):
     return target.view(*ids.shape, *frames.shape[1:])
 
 
-def fit_frames(ids, seed, epochs, validation=None, *, kernel, frames):
+def fit_frames(
+    ids, seed, epochs, validation=None, *, kernel, frames, scores_per_frame=0
+):
     torch.manual_seed(seed)
     mean, scale = frame_stats(frames, ids)
     z = normalize_frames(frames, ids, mean, scale)
     if validation is not None:
         held = normalize_frames(frames, validation, mean, scale)
-    model = TemporalCNN(kernel, frames.shape[-1])
+    model = TemporalCNN(kernel, frames.shape[-1], scores=scores_per_frame)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.0005, weight_decay=0.01)
     targets = torch.tensor([0, 1, 1, 1, 1], dtype=z.dtype)
     loss_fn = nn.BCEWithLogitsLoss(weight=torch.tensor([4.0, 1, 1, 1, 1]) / 1.6)
@@ -109,7 +137,12 @@ def train(method):
     files = {r["source"]: r for r in table("sources")}
     speakers = np.array([files[r["source"]]["speaker"] for r in table("train")])
     OUT.mkdir(exist_ok=True)
-    trainer = partial(fit_frames, frames=frames, kernel=KERNELS[method])
+    if method in ATTENTION:
+        trainer = partial(
+            fit_frames, frames=frames, kernel=1, scores_per_frame=ATTENTION[method]
+        )
+    else:
+        trainer = partial(fit_frames, frames=frames, kernel=KERNELS[method])
     rows = []
     for seed in SEEDS:
         print(method, seed, flush=True)
@@ -117,7 +150,7 @@ def train(method):
     save(method + "_training", rows)
 
 
-def prepare_baselines():
+def prepare_baselines(*, frame_controls=False):
     from .adversarial_train import training_data
     from .nonlinear_train import run
     from .separate_train import PENALTIES, SeparateHeads
@@ -127,7 +160,11 @@ def prepare_baselines():
 
     if missing("contrastive"):
         run("contrastive", contrastive)
-    if missing("g50s10"):
+    if frame_controls:
+        for method in KERNELS:
+            if missing(method):
+                train(method)
+    elif missing("g50s10"):
         run(
             "g50s10",
             contrastive,
@@ -140,16 +177,21 @@ def prepare_baselines():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     options = parser.add_mutually_exclusive_group()
-    options.add_argument("--method", choices=KERNELS)
+    options.add_argument("--method", choices=(*KERNELS, *ATTENTION))
     options.add_argument(
         "--baselines", action="store_true", help="Fit missing clip summary models"
+    )
+    options.add_argument(
+        "--controls",
+        action="store_true",
+        help="Fit missing controls for attention pooling",
     )
     args = parser.parse_args()
     torch.set_num_threads(2)
     torch.use_deterministic_algorithms(True)
     with threadpool_limits(limits=1, user_api="blas"):
-        if args.baselines:
-            prepare_baselines()
+        if args.baselines or args.controls:
+            prepare_baselines(frame_controls=args.controls)
         else:
             for name in [args.method] if args.method else KERNELS:
                 train(name)

@@ -31,7 +31,7 @@ def combine(parts):
     )
 
 
-def pooled_rates(channel, fits, rows):
+def pooled_rates(channel, fits, rows, *, baseline="contrastive"):
     for sound in SOUNDS:
         ix = [i for i, row in enumerate(rows) if row["label"] == sound]
         selected = [rows[i] for i in ix]
@@ -39,7 +39,7 @@ def pooled_rates(channel, fits, rows):
         for (method, seed, policy), (fp, tp) in decisions.items():
             if method == "layer7":
                 continue
-            before = decisions["contrastive", seed, policy]
+            before = decisions[baseline, seed, policy]
             row = dict(
                 channel=channel,
                 event=sound,

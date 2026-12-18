@@ -26,13 +26,13 @@ def rates():
     yield from matched_rates(models, labels)
 
 
-def matched_rates(models, labels):
+def matched_rates(models, labels, *, anchor="contrastive"):
     for (name, seed), pred in models.items():
-        if name == "contrastive":
+        if name == anchor:
             continue
         for event in SOUNDS:
             ix = np.flatnonzero(np.asarray(labels) == event)
-            baseline = models["contrastive", seed].subset(ix)
+            baseline = models[anchor, seed].subset(ix)
             fp, tp = baseline.decisions()
             candidate = pred.subset(ix)
             ref = candidate.ref - candidate.cutoff

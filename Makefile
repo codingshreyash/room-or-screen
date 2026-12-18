@@ -136,3 +136,16 @@ temporal-score:
 	$(PY) -m room_or_screen.temporal_verify
 
 temporal: inputs test temporal-inputs temporal-fit temporal-score
+
+.PHONY: attention attention-controls attention-fit attention-score
+attention-controls:
+	$(PY) -m room_or_screen.temporal_train --controls
+
+attention-fit:
+	$(PY) -m room_or_screen.temporal_train --method attention
+	$(PY) -m room_or_screen.temporal_train --method channelwise
+
+attention-score:
+	$(PY) -m room_or_screen.attention_verify --score
+
+attention: inputs test temporal-inputs attention-controls attention-fit attention-score

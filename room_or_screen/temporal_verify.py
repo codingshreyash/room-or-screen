@@ -20,7 +20,7 @@ from .separate_eval import SETS
 from .separate_verify import verify_pool
 from .temporal_eval import BASELINES, CANDIDATES, load_frames, permutations
 from .temporal_inputs import frame_file, DIM
-from .temporal_train import KERNELS, TemporalCNN
+from .temporal_train import ATTENTION, KERNELS, TemporalCNN
 
 
 def native_output(model, h):
@@ -31,23 +31,25 @@ def native_output(model, h):
     return model.output(y)[:, 0]
 
 
-@torch.no_grad()
-def native_scores(x, nets, order):
-    out = {}
+def native_projections(x, nets):
+    """Load PyTorch models per fold and project each clip with its own fit."""
     groups = []
     for fold in range(4):
         group = np.flatnonzero(FOLDS == fold)
         cols = np.r_[0, group + 1]
         models = {}
         for (name, seed), params in nets.items():
-            model = TemporalCNN(KERNELS[name], x.shape[-1]).double().eval()
+            model = (
+                TemporalCNN(
+                    KERNELS.get(name, 1), x.shape[-1], scores=ATTENTION.get(name, 0)
+                )
+                .double()
+                .eval()
+            )
             model.load_state_dict(
                 {k: torch.from_numpy(params[k][fold]) for k in model.state_dict()}
             )
             models[name, seed] = model
-            if fold == 0:
-                for label in (name, "shuffled") if name == "temporal" else (name,):
-                    out[label, seed] = np.full((2, len(FOLDS), len(x)), np.nan)
         first = next(iter(nets.values()))
         mean = torch.from_numpy(first["mean"][fold])
         scale = torch.from_numpy(first["scale"][fold])
@@ -56,19 +58,27 @@ def native_scores(x, nets, order):
         idx = slice(start, start + 8)
         for group, cols, models, mean, scale in groups:
             clips = torch.from_numpy(x[idx][:, cols].copy()).double().flatten(0, 1)
-            perm = torch.as_tensor(order[idx]).repeat_interleave(len(cols), dim=0)
             clips.sub_(mean).div_(scale)
             for (name, seed), model in models.items():
                 h = torch.relu(model.project(clips))
-                variants = [(name, h)]
-                if name == "temporal":
-                    variants.append(
-                        ("shuffled", h[torch.arange(len(h))[:, None], perm])
-                    )
-                for label, inputs in variants:
-                    y = native_output(model, inputs).view(-1, len(cols)).numpy()
-                    out[label, seed][0, group, idx] = y[:, 0]
-                    out[label, seed][1, group, idx] = y[:, 1:].T
+                yield idx, group, (name, seed), model, h
+
+
+@torch.no_grad()
+def native_scores(x, nets, order):
+    out = {}
+    for idx, group, (name, seed), model, h in native_projections(x, nets):
+        count = len(group) + 1
+        perm = torch.as_tensor(order[idx]).repeat_interleave(count, dim=0)
+        variants = [(name, h)]
+        if name == "temporal":
+            variants.append(("shuffled", h[torch.arange(len(h))[:, None], perm]))
+        for label, inputs in variants:
+            if (label, seed) not in out:
+                out[label, seed] = np.full((2, len(FOLDS), len(x)), np.nan)
+            y = native_output(model, inputs).view(-1, count).numpy()
+            out[label, seed][0, group, idx] = y[:, 0]
+            out[label, seed][1, group, idx] = y[:, 1:].T
     assert all(np.isfinite(values).all() for values in out.values())
     return out
 
@@ -94,8 +104,16 @@ def verify_scales(nets):
             )
 
 
-def verify_brands(path, parts, cuts):
-    rows = [r for r in read("temporal_brands") if r["channel"] == path]
+def verify_brands(
+    path,
+    parts,
+    cuts,
+    *,
+    source="temporal_brands",
+    methods=(*BASELINES, *CANDIDATES),
+    flip_pair=("temporal", "shuffled"),
+):
+    rows = [r for r in read(source) if r["channel"] == path]
     assert len(rows) == 19 * 2 * 3
     labels = np.array([r["label"] for split in parts for r in records(split)])
     for row in rows:
@@ -105,7 +123,7 @@ def verify_brands(path, parts, cuts):
         ix = labels == row["event"]
         n = ix.sum()
         decisions = {}
-        for name in (*BASELINES, *CANDIDATES):
+        for name in methods:
             ref, tv = np.concatenate(
                 [p[name, row["seed"]][:, profiles] for p in parts.values()], axis=2
             )[:, :, ix]
@@ -122,7 +140,7 @@ def verify_brands(path, parts, cuts):
                     name + "_auc": auc,
                 },
             )
-        flips = decisions["temporal"] != decisions["shuffled"]
+        flips = decisions[flip_pair[0]] != decisions[flip_pair[1]]
         check(row, reference_flip=flips[0].mean(), replay_flip=flips[1].mean())
 
 

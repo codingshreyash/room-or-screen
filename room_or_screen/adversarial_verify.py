@@ -24,6 +24,7 @@ def verify_adjustments(
     *,
     source="adversarial_diagnostic",
     methods=STRENGTHS,
+    baseline="contrastive",
 ):
     if path != "mulaw":
         return
@@ -32,10 +33,7 @@ def verify_adjustments(
     for (method, seed), scores in data.items():
         if method not in methods:
             continue
-        before = (
-            data["contrastive", seed]
-            > cuts["contrastive", seed, "preserve"][FOLDS, None]
-        )
+        before = data[baseline, seed] > cuts[baseline, seed, "preserve"][FOLDS, None]
         margins = scores - cuts[method, seed, "preserve"][FOLDS, None]
         limits = []
         for label in np.unique(labels):

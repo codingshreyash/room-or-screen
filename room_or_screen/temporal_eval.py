@@ -50,16 +50,9 @@ def readout(h, params):
     return pooled @ params["output.weight"][0] + params["output.bias"][0]
 
 
-def frame_scores(x, nets, order):
-    """Project each block once for all seeds, then apply each filter separately."""
+def projected_blocks(x, nets):
+    """Read a few events at a time and project only the held-out TV profiles."""
     keys = list(nets)
-    scores = {
-        (name, seed): np.full((2, len(FOLDS), len(x)), np.nan)
-        for name, seed in [
-            *keys,
-            *(("shuffled", s) for m, s in keys if m == "temporal"),
-        ]
-    }
     projections = []
     for fold in range(4):
         models = {
@@ -92,16 +85,30 @@ def frame_scores(x, nets, order):
                 keys, np.split(projected, len(keys), axis=1), strict=True
             ):
                 h = np.ascontiguousarray(block).reshape(len(raw), len(cols), 26, -1)
-                variants = {key: h}
-                if key[0] == "temporal":
-                    variants["shuffled", key[1]] = np.take_along_axis(
-                        h, order[ix, None, :, None], axis=2
-                    )
-                for model, frames in variants.items():
-                    values = readout(frames.reshape(-1, 26, h.shape[-1]), models[key])
-                    y = values.reshape(len(raw), len(cols))
-                    scores[model][0, group, ix] = y[:, 0]
-                    scores[model][1, group, ix] = y[:, 1:].T
+                yield ix, group, key, models[key], h
+
+
+def frame_scores(x, nets, order):
+    """Project each block once for all seeds, then apply each filter separately."""
+    keys = list(nets)
+    scores = {
+        (name, seed): np.full((2, len(FOLDS), len(x)), np.nan)
+        for name, seed in [
+            *keys,
+            *(("shuffled", s) for m, s in keys if m == "temporal"),
+        ]
+    }
+    for ix, group, key, params, h in projected_blocks(x, nets):
+        variants = {key: h}
+        if key[0] == "temporal":
+            variants["shuffled", key[1]] = np.take_along_axis(
+                h, order[ix, None, :, None], axis=2
+            )
+        for model, frames in variants.items():
+            values = readout(frames.reshape(-1, 26, h.shape[-1]), params)
+            y = values.reshape(*h.shape[:2])
+            scores[model][0, group, ix] = y[:, 0]
+            scores[model][1, group, ix] = y[:, 1:].T
     assert all(np.isfinite(a).all() for a in scores.values())
     return scores
 
@@ -122,14 +129,21 @@ def fit_predictions(split, path, nets):
     return fits
 
 
-def brand_rates(path, fits, rows):
+def brand_rates(
+    path,
+    fits,
+    rows,
+    *,
+    methods=(*BASELINES, *CANDIDATES),
+    flip_pair=("temporal", "shuffled"),
+):
     """Preserve cutoff rates by brand and rank clips within each TV profile."""
     brands = np.array([r["brand"] for r in PROFILES])
     for event in SOUNDS:
         ix = [i for i, r in enumerate(rows) if r["label"] == event]
         for seed in SEEDS:
             metrics = {}
-            for name in (*BASELINES, *CANDIDATES):
+            for name in methods:
                 p = fits[name, seed, "preserve"].subset(ix)
                 fp, tp = p.decisions()
                 metrics[name + "_fp"] = fp.mean(1)
@@ -143,11 +157,9 @@ def brand_rates(path, fits, rows):
                     )
                     auc.append(ranks.mean() / (2 * len(ref)))
                 metrics[name + "_auc"] = np.array(auc)
-            ordered = fits["temporal", seed, "preserve"].subset(ix).decisions()
-            shuffled = fits["shuffled", seed, "preserve"].subset(ix).decisions()
-            for kind, a, b in zip(
-                ("reference", "replay"), ordered, shuffled, strict=True
-            ):
+            first = fits[flip_pair[0], seed, "preserve"].subset(ix).decisions()
+            second = fits[flip_pair[1], seed, "preserve"].subset(ix).decisions()
+            for kind, a, b in zip(("reference", "replay"), first, second, strict=True):
                 metrics[kind + "_flip"] = (a != b).mean(1)
             for brand in np.unique(brands):
                 mask = brands == brand

@@ -30,7 +30,14 @@ def draws(labels, rng):
 
 
 def verify_pool(
-    channel, parts, cuts, *, prefix="separate", networks=NETWORKS, methods=PENALTIES
+    channel,
+    parts,
+    cuts,
+    *,
+    prefix="separate",
+    networks=NETWORKS,
+    methods=PENALTIES,
+    baseline="contrastive",
 ):
     rows = [r for r in read(prefix + "_pooled") if r["channel"] == channel]
     assert len(rows) == len(networks) * 3 * len(POLICIES) * 2
@@ -48,6 +55,7 @@ def verify_pool(
         cuts,
         source=prefix + "_diagnostic",
         methods=methods,
+        baseline=baseline,
     )
     for sound in SOUNDS:
         ix = labels == sound
@@ -68,7 +76,7 @@ def verify_pool(
                 )
 
             after = decision(r["method"])
-            delta = after.astype(int) - decision("contrastive")
+            delta = after.astype(int) - decision(baseline)
             check(
                 r,
                 sources=ix.sum(),
