@@ -15,13 +15,13 @@ from .nonlinear_train import SEEDS
 NETWORKS = ("contrastive", *REMOVALS)
 
 
-def retrospective(split, fits, methods=REMOVALS):
+def retrospective(split, fits, methods=REMOVALS, *, rows=None):
     """Find one common offset using test labels, never for the fixed evaluations."""
     for seed in SEEDS:
         old = fits["contrastive", seed, "preserve"]
         for method in methods:
             candidate = fits[method, seed, "preserve"]
-            for row in diagnostic(split, old, candidate):
+            for row in diagnostic(split, old, candidate, rows=rows):
                 yield dict(
                     method=method,
                     seed=seed,

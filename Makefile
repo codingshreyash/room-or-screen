@@ -108,3 +108,17 @@ adversarial-score:
 	$(PY) -m room_or_screen.adversarial_verify
 
 adversarial: inputs test adversarial-inputs adversarial-fit adversarial-score
+
+.PHONY: separate separate-check-set separate-fit separate-score
+separate-check-set:
+	$(PY) -m room_or_screen.layer_features check,mulaw
+
+separate-fit:
+	$(PY) -m room_or_screen.separate_train
+
+separate-score:
+	$(PY) -m room_or_screen.separate_eval
+	$(PY) -m room_or_screen.separate_verify
+	$(PY) -m room_or_screen.separate_limits
+
+separate: inputs test adversarial-inputs separate-check-set adversarial-fit separate-fit separate-score

@@ -55,9 +55,10 @@ def g711(split):
     return models["layer7", "standard"], models["joint", "preserve"]
 
 
-def diagnostic(split, baseline, joint):
+def diagnostic(split, baseline, joint, *, rows=None):
     """Use test labels to ask whether one common shift can preserve both counts."""
-    rows = records(split)
+    if rows is None:
+        rows = records(split)
     targets = {}
     limits = []
     for sound in SOUNDS:

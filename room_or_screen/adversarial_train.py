@@ -44,6 +44,15 @@ def identities(indices):
     return pairs, forbidden
 
 
+def recording_batch(model, hidden, swapped, pairs, indices):
+    # Each swap keeps speech, room, codec and TV assignments fixed.
+    swapped_h = model[1](model[0](swapped[indices]))
+    h = torch.stack([hidden, swapped_h], dim=1).reshape(-1, WIDTH)
+    h = F.normalize(h, dim=1) * WIDTH**0.5
+    ids = pairs[indices].reshape(-1).repeat_interleave(hidden.shape[1])
+    return h, ids
+
+
 class RecordingHead:
     def __init__(self, indices, fold, mean, scale, *, swapped, strength):
         self.x = (swapped[indices][:, columns(fold)] - mean) / scale
@@ -55,11 +64,7 @@ class RecordingHead:
         self.strength = strength
 
     def __call__(self, model, hidden, indices, epoch):
-        # The swapped clips have exactly the same speech, room and TV assignments.
-        swapped_h = model[1](model[0](self.x[indices]))
-        h = torch.stack([hidden, swapped_h], dim=1).reshape(-1, WIDTH)
-        h = F.normalize(h, dim=1) * WIDTH**0.5
-        ids = self.pairs[indices].reshape(-1).repeat_interleave(hidden.shape[1])
+        h, ids = recording_batch(model, hidden, self.x, self.pairs, indices)
         mask = self.forbidden[ids]
         for _ in range(2):
             self.optimizer.zero_grad(set_to_none=True)

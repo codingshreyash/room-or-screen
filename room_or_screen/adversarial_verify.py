@@ -15,13 +15,22 @@ from .nonlinear_verify import load_models
 from .verify import check
 
 
-def verify_adjustments(split, path, data, labels, cuts):
+def verify_adjustments(
+    split,
+    path,
+    data,
+    labels,
+    cuts,
+    *,
+    source="adversarial_diagnostic",
+    methods=STRENGTHS,
+):
     if path != "mulaw":
         return
-    rows = [r for r in read("adversarial_diagnostic") if r["split"] == split]
-    assert len(rows) == 12
+    rows = [r for r in read(source) if r["split"] == split]
+    assert len(rows) == len(methods) * 6
     for (method, seed), scores in data.items():
-        if method not in STRENGTHS:
+        if method not in methods:
             continue
         before = (
             data["contrastive", seed]
