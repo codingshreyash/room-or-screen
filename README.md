@@ -61,6 +61,12 @@ On 120 new gunshots and 120 new screams, one of the two cutoffs reduced false al
 
 Compared with the same network trained without the extra loss, the contrastive network caught more scream replays on the new clips. It also raised scream false alarms from 45.2% to 49.7%. [Results for matched pairs](docs/contrastive.md).
 
+## Does the recording itself matter?
+
+I replaced one scream with another and kept the speech, room and telephone channel the same. Neither clip had a TV filter. The classifier changed its decision in 52.3% of these comparisons.
+
+I removed the 32 feature directions that changed most when I swapped background recordings during training. On 40 new screams, false alarms fell from 52.1% to 36.1%. Replay detection fell from 82.5% to 69.0%. [The recording swap test](docs/cues.md) covers both gunshots and screams.
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -87,3 +93,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To combine layers 2, 3 and 6, run `make fusion` after setup. Allow 22 GB of free space.
 - To train the small neural network and compare it with both linear classifiers, run `make nonlinear` after setup.
 - To repeat the matched pair experiments, run `make contrastive` after setup.
+- To test the effect of individual recordings, run `make cues` after setup.
