@@ -49,6 +49,12 @@ I trained one classifier on all three layers. On 192 new gunshots and 192 new sc
 
 I lowered the cutoff and tested another 128 clips of each sound. The gap for screams narrowed to 14 fewer detections in 4,224 comparisons. The classifier still labeled **60.1% of the screams without a TV filter** as replays. [See the two tests and the effect of the cutoff](docs/fusion.md).
 
+## Does a small neural network help?
+
+I replaced the linear classifier with a network that has 32 hidden units. On the set of 128 screams, false alarms fell from 60.1% to 57.8%. Replay detection also fell, from 80.8% to 77.1%. That cost 156 detections across the 33 TV profiles.
+
+The network beat layer 7 on all four measures in one test with 80 new recordings. I trained it twice more with different random starting weights. Neither repeat met all four goals. [See the results for both sounds and both codecs](docs/nonlinear.md).
+
 ## What would convince me
 
 I’d like to record the same sound directly and through a physical TV, with the microphone in the same place. I’d repeat that test with different TVs, rooms and phones.
@@ -73,3 +79,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To repeat the scoring with cached features, run `make score verify`.
 - To test all 24 layers, run `make layers` after setup. Allow 18 GB of free space.
 - To combine layers 2, 3 and 6, run `make fusion` after setup. Allow 22 GB of free space.
+- To train the small neural network and compare it with both linear classifiers, run `make nonlinear` after setup.
