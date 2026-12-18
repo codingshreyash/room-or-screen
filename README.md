@@ -1,12 +1,12 @@
 # Room or Screen
 
-I started with a question about 911 calls. A caller is speaking calmly, but someone is screaming in the background. How much should that scream affect the priority of the call? What if it’s coming from a TV?
+I wanted to see whether audio could help a decision model prioritize 911 calls. A scream in the room and a scream from a TV could both show up as `[screaming]` in a transcript. For dispatch, I’m more concerned about a real event being classified as TV playback than the reverse.
 
-The caller’s words could be identical in both cases. Even a transcript that says `[screaming]` leaves out the part I care about. **Can a model tell where the scream came from?**
-
-My hypothesis is that the early layers of a speech recognizer retain clues about playback. I wanted to see if those clues survive telephone compression and carry over to TV brands the model hasn’t heard during training.
+I thought the early layers of a speech recognizer might retain enough information to distinguish TV playback from a sound in the room, even over a phone line. I tested that with gunshots and screams. On the G.711 telephone codec, the layer 2 classifier labeled more than half the clips without a TV filter as replays.
 
 ## How I tested it
+
+I couldn’t find a public dataset with the same event recorded directly and through a TV, so I simulated playback using filters based on measured TV frequency responses.
 
 I made two versions of each two-second clip. I kept the voice, background sound, room response and volume the same. In one version, I filtered the background sound to simulate a TV speaker. I passed both versions through the same telephone channel.
 
@@ -17,20 +17,20 @@ I tested 33 simulated TV profiles from 19 brands. For each TV, I excluded its en
 - A **false alarm** means the classifier reported a TV replay when I hadn’t added the TV filter.
 - **Replay detection** is the share of simulated replays the classifier caught.
 
-## Why I track both rates
+## Telephone filtering and codec training
 
-In one test, I limited the audio to 300–3,400 Hz on 40 gunshot clips to approximate a telephone line. Training with three telephone codecs cut the false alarm rate by 21.3 percentage points. That looked promising until I counted the replays the classifier missed.
+I limited 40 gunshot clips to the telephone band of 300–3,400 Hz. At layer 7, the classifier trained on the original audio had an 82.1% false alarm rate. I tried training on codecs to fix that. False alarms fell by 21.3 percentage points and replay detection fell by 14.0 points.
 
 | Layer 7 training | False alarms | Replay detection |
 |---|---:|---:|
 | Original audio | 82.1% | 94.3% |
 | Original audio plus G.711, G.722 and Opus | 60.8% | 80.3% |
 
-When I adjusted the threshold to catch the same 94.3% of replays, false alarms went back up to **81.5%**. I needed the test labels to make that comparison. On a new call, I wouldn’t have them.
+When I adjusted the threshold to catch the same 94.3% of replays, false alarms went back up to 81.5%. I needed the test labels to make that comparison.
 
-## What I found in the early layers
+## Layer 2 vs. layer 7 on G.711
 
-I trained and tested on G.711 µ-law, a telephone codec. I set each classifier’s threshold using training data. Then I tested 160 additional gunshots and 160 additional screams with 32 new room responses.
+I trained both classifiers on G.711 µ-law and set their thresholds using training data. I then tested them on 160 additional gunshots and 160 additional screams with 32 new room responses.
 
 | Sound | Layer | False alarms | Replay detection |
 |---|---:|---:|---:|
@@ -41,19 +41,31 @@ I trained and tested on G.711 µ-law, a telephone codec. I set each classifier�
 
 Layer 2 produced fewer false alarms for both sounds. It caught slightly more gunshot replays and missed more scream replays. I singled out layer 2 after seeing these results. On both smaller sets, it caught fewer gunshot replays than layer 7.
 
-I think the encoder picks up some of the changes I simulated. I still wouldn’t trust it to identify the source. Even at layer 2, the classifier labeled more than half of the clips without the TV filter as replays.
+## Combining layers 2, 3 and 6
 
-## What would convince me
+I trained one logistic regression on the outputs of all three layers. On 192 new gunshots and 192 new screams sent through G.711, it made fewer false alarms than layer 7 in every group of TV brands. It caught 80.8% of gunshot replays, up from 80.4%. It caught 71.4% of scream replays, down from 74.4%.
 
-I’d like to record the same sound directly and through a physical TV, with the microphone in the same place. I’d repeat that test with different TVs, rooms and phones.
+I lowered the cutoff and tested another 128 clips of each sound. The gap for screams narrowed to 14 fewer detections in 4,224 comparisons. The classifier labeled 60.1% of the screams without a TV filter as replays. [Results for both cutoffs](docs/fusion.md).
 
-So far, I’ve simulated TV playback. I haven’t tested real 911 calls. **I wouldn’t use this score to lower the priority of a call.**
+## Neural network vs. logistic regression
+
+I replaced the linear classifier with a network that has 32 hidden units. On the set of 128 screams, false alarms fell from 60.1% to 57.8%. Replay detection fell from 80.8% to 77.1%, or 156 fewer detections across the 33 TV profiles.
+
+On 80 new recordings, the network reduced false alarms and detected more replays than layer 7 for both sounds. I couldn’t reproduce that result with two other random seeds. [Results for all three runs](docs/nonlinear.md).
+
+## Limitations
+
+So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
+
+The classifier might just be picking up the filter I added. I need to record real pairs before reading much into any of this. I’d record the same sound directly and through a TV with the microphone in the same place, then repeat that across TVs, rooms and phones.
 
 [Method and data sources](docs/method.md) · [Test plan](docs/protocol.md) · [Codec results](docs/results.md) · [All 24 layers](docs/layers.md)
 
 ## Run on a Mac
 
-I ran this on an M1 Pro with 16 GB of memory. Install [uv](https://docs.astral.sh/uv/) and Apple’s Command Line Tools. From the repository directory, run these commands.
+All of it ran on an M1 Pro with 16 GB. The commands below cover the layer 7 test and the 24-layer sweep. I ran the combined classifier and neural network separately.
+
+Install [uv](https://docs.astral.sh/uv/) and Apple’s Command Line Tools. From the repository directory, run these commands.
 
 ```sh
 make setup
