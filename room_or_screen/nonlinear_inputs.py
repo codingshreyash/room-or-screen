@@ -10,7 +10,7 @@ from .layer_train import DIRECTORY, checkpoint, fit_layer
 PATHS = {"confirm": ("mulaw", "amr"), "second": ("mulaw",), "reserve": ("mulaw", "amr")}
 
 
-def prepare():
+def prepare(sets=PATHS):
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     print("Encoder device", device, flush=True)
     if not (DIRECTORY / "train_mulaw.npy").exists():
@@ -22,7 +22,7 @@ def prepare():
     if not (OUT / "mulaw.npz").exists():
         print(train_fusion("mulaw"), flush=True)
     encoder = None
-    for split, paths in PATHS.items():
+    for split, paths in sets.items():
         verify_inputs(split)
         if any(not (OUT / f"{split}_{path}.npy").exists() for path in paths):
             if encoder is None:

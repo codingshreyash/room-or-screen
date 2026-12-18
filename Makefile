@@ -69,3 +69,16 @@ nonlinear-score:
 	$(PY) -m room_or_screen.nonlinear_verify
 
 nonlinear: inputs test nonlinear-inputs nonlinear-fit nonlinear-score
+
+.PHONY: contrastive contrastive-inputs contrastive-fit contrastive-score
+contrastive-inputs:
+	$(PY) -m room_or_screen.contrastive_inputs
+
+contrastive-fit:
+	$(PY) -m room_or_screen.contrastive_train
+
+contrastive-score:
+	$(PY) -m room_or_screen.contrastive_eval
+	$(PY) -m room_or_screen.contrastive_verify
+
+contrastive: inputs test contrastive-inputs contrastive-fit contrastive-score

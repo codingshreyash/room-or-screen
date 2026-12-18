@@ -39,12 +39,12 @@ def replay(x, fit):
     return out
 
 
-def load_models():
+def load_models(method="mlp"):
     models = {}
-    rows = read("nonlinear_training")
+    rows = read("nonlinear_training" if method == "mlp" else f"{method}_training")
     assert len(rows) == 48
     for seed in SEEDS:
-        with np.load(OUT / f"mlp-{seed}.npz") as fit:
+        with np.load(OUT / f"{method}-{seed}.npz") as fit:
             models[str(seed)] = p = dict(fit)
         np.testing.assert_array_equal(
             p["conservative"], conservative_limits(p["validation"])

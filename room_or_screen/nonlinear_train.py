@@ -32,7 +32,7 @@ def network(dim):
     )
 
 
-def fit(x, seed, epochs, validation=None):
+def fit(x, seed, epochs, validation=None, *, auxiliary=None):
     # Each row holds the same event, voice and room under five conditions.
     torch.manual_seed(seed)
     mean = x.mean((0, 1))
@@ -47,8 +47,11 @@ def fit(x, seed, epochs, validation=None):
         model.train()
         for indices in torch.randperm(len(z)).split(45):
             optimizer.zero_grad(set_to_none=True)
-            logits = model(z[indices]).squeeze(-1)
+            hidden = model[1](model[0](z[indices]))
+            logits = model[3](model[2](hidden)).squeeze(-1)
             loss = loss_fn(logits, targets.expand_as(logits))
+            if auxiliary is not None:
+                loss = loss + 0.5 * auxiliary(hidden, logits)
             loss.backward()
             optimizer.step()
         if validation is not None and epoch in EPOCHS:
@@ -77,7 +80,7 @@ def sound_auc(scores, labels):
     return auc
 
 
-def fit_seed(seed, x, speakers):
+def fit_seed(seed, x, speakers, method="mlp", auxiliary=None):
     labels = training_labels()
     splits = list(GroupKFold(4).split(np.arange(len(x)), groups=speakers))
     with np.load(checkpoint("mulaw", 7)) as baseline:
@@ -91,7 +94,7 @@ def fit_seed(seed, x, speakers):
         held = np.full((len(EPOCHS), *train.shape[:2]), np.nan)
         for a, b in splits:
             assert set(speakers[a]).isdisjoint(speakers[b])
-            held[:, b] = fit(train[a], seed, max(EPOCHS), train[b])
+            held[:, b] = fit(train[a], seed, max(EPOCHS), train[b], auxiliary=auxiliary)
         assert np.isfinite(held).all()
         auc = np.array([sound_auc(scores, labels) for scores in held])
         pick = int(auc.min(axis=1).argmax())
@@ -106,7 +109,7 @@ def fit_seed(seed, x, speakers):
                     selected=int(i == pick),
                 )
             )
-        params = fit(train, seed, EPOCHS[pick])
+        params = fit(train, seed, EPOCHS[pick], auxiliary=auxiliary)
         common = shared_cutoff(old[fold], held[pick], labels, limits[fold])
         result.append(
             dict(**params, validation=held[pick], preserve=common, epochs=EPOCHS[pick])
@@ -124,21 +127,22 @@ def fit_seed(seed, x, speakers):
     data = {key: np.stack([r[key] for r in result]) for key in result[0]}
     data["conservative"] = conservative_limits(data["validation"])
     assert all(np.isfinite(v).all() for v in data.values())
-    dest = OUT / f"mlp-{seed}.npz"
+    dest = OUT / f"{method}-{seed}.npz"
     with dest.with_suffix(".partial").open("wb") as f:
         np.savez(f, **data)
     dest.with_suffix(".partial").replace(dest)
     return rows
 
 
-def run():
+def run(method="mlp", auxiliary=None):
     OUT.mkdir(exist_ok=True)
     source = {r["source"]: r for r in table("sources")}
     speakers = np.array([source[r["source"]]["speaker"] for r in table("train")])
     x = torch.from_numpy(combined_features("mulaw")).reshape(len(speakers), 6, -1)
     assert tuple(x.shape) == (360, 6, 6144)
     save(
-        "nonlinear_training", [r for seed in SEEDS for r in fit_seed(seed, x, speakers)]
+        "nonlinear_training" if method == "mlp" else f"{method}_training",
+        [r for seed in SEEDS for r in fit_seed(seed, x, speakers, method, auxiliary)],
     )
 
 

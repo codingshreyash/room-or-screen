@@ -39,11 +39,15 @@ def models(x, linear, limits):
     ref, tv = combined_scores(x, linear)
     for policy in POLICIES:
         yield "linear", "", policy, Predictions(ref, tv, limits[policy][FOLDS, None])
+    yield from neural_models(x, "mlp")
+
+
+def neural_models(x, method):
     for seed in SEEDS:
-        with np.load(OUT / f"mlp-{seed}.npz") as p:
+        with np.load(OUT / f"{method}-{seed}.npz") as p:
             ref, tv = scores(x, dict(p))
             for policy in POLICIES:
-                yield "mlp", seed, policy, Predictions(ref, tv, p[policy][FOLDS, None])
+                yield method, seed, policy, Predictions(ref, tv, p[policy][FOLDS, None])
 
 
 def run():
