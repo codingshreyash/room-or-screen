@@ -1,0 +1,94 @@
+"""Extract the time mean and standard deviation at encoder layer 7."""
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from itertools import batched
+
+import numpy as np
+import torch
+from transformers import Nemotron3_5AsrForRNNT, NemotronAsrStreamingFeatureExtractor
+
+from .audio import CACHE, INPUT, LENGTH, stimuli
+from .channels import channel
+
+
+class Encoder:
+    def __init__(self, device):
+        torch.set_num_threads(4)
+        cfg = json.loads((INPUT / "processor_config.json").read_text())[
+            "feature_extractor"
+        ]
+        self.mel = NemotronAsrStreamingFeatureExtractor(**cfg)
+        model = Nemotron3_5AsrForRNNT.from_pretrained(
+            INPUT,
+            local_files_only=True,
+            dtype=torch.float32,
+            attn_implementation="sdpa",
+            use_safetensors=True,
+        )
+        self.net = model.encoder.eval().requires_grad_(False)
+        # The probe only reads block seven. Later blocks cannot change these states.
+        self.net.layers = self.net.layers[:7]
+        self.net.to(device)
+        self.device = device
+        self.net.layers[-1].register_forward_hook(self._capture)
+
+    def _capture(self, module, inputs, output):
+        self.hidden = output if torch.is_tensor(output) else output[0]
+
+    @torch.inference_mode()
+    def __call__(self, x):
+        m = self.mel(
+            list(x),
+            sampling_rate=16000,
+            return_attention_mask=True,
+            return_tensors="pt",
+        )
+        self.hidden = None
+        out = self.net(
+            input_features=m.input_features.to(self.device),
+            attention_mask=m.attention_mask.to(self.device),
+            num_lookahead_tokens=3,
+            use_cache=False,
+            return_dict=True,
+        )
+        mask = out.attention_mask.cpu().bool()
+        assert torch.all(mask == mask[0])
+        h = self.hidden.float().cpu()[:, mask[0], :]
+        y = torch.cat([h.mean(1), h.std(1, correction=0)], dim=-1)
+        assert torch.isfinite(y).all()
+        return y.numpy()
+
+
+def extract(encoder, split, paths):
+    t = time.monotonic()
+    count = {"train": 2160, "test": 2720, "fresh": 2040, "check": 10880}[split]
+    # Allocate once so the largest evaluation set also fits on a 16 GB Mac.
+    raw = np.empty((count, LENGTH), dtype="f4")
+    for i, wave in enumerate(stimuli(split), 1):
+        raw[i - 1] = wave
+    assert i == count
+    print(split, raw.shape, round(time.monotonic() - t, 1), flush=True)
+    for path in paths:
+        clock = time.monotonic()
+        rows = []
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            convert = partial(channel, mode=path)
+            done = 0
+            for block in batched(raw, 320):
+                for batch in batched(pool.map(convert, block), 16):
+                    rows.append(encoder(batch))
+                done += len(block)
+                if done % 640 == 0:
+                    print(path, done, round(time.monotonic() - clock, 1), flush=True)
+        np.save(CACHE / f"{split}_{path}.npy", np.concatenate(rows))
+        print("complete", split, path, round(time.monotonic() - clock, 1), flush=True)
+
+
+if __name__ == "__main__":
+    enc = Encoder("mps" if torch.backends.mps.is_available() else "cpu")
+    for arg in sys.argv[1:]:
+        split, *paths = arg.split(",")
+        extract(enc, split, paths)
