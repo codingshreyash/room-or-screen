@@ -20,7 +20,7 @@ from .separate_eval import SETS
 from .separate_verify import verify_pool
 from .temporal_eval import BASELINES, CANDIDATES, load_frames, permutations
 from .temporal_inputs import frame_file, DIM
-from .temporal_train import ATTENTION, KERNELS, TemporalCNN
+from .temporal_train import KERNELS, TemporalCNN
 
 
 def native_output(model, h):
@@ -39,10 +39,13 @@ def native_projections(x, nets):
         cols = np.r_[0, group + 1]
         models = {}
         for (name, seed), params in nets.items():
+            scores = (
+                params["attention.2.weight"].shape[1]
+                if "attention.2.weight" in params
+                else 0
+            )
             model = (
-                TemporalCNN(
-                    KERNELS.get(name, 1), x.shape[-1], scores=ATTENTION.get(name, 0)
-                )
+                TemporalCNN(KERNELS.get(name, 1), x.shape[-1], scores=scores)
                 .double()
                 .eval()
             )

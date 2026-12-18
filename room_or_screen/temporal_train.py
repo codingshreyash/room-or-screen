@@ -27,6 +27,16 @@ def weighted_stats(z, weights):
     return torch.cat((mean, std), dim=-1)
 
 
+def onset_weights(z, strength):
+    """Emphasize rises in the learned features, without a false onset at t=0."""
+    rise = (z[..., 1:, :] - z[..., :-1, :]).relu().square().sum(-1, keepdim=True)
+    energy = torch.cat((torch.zeros_like(z[..., :1, :1]), rise), dim=-2)
+    mass = energy.sum(-2, keepdim=True)
+    uniform = 1 / z.shape[-2]
+    normalized = torch.where(mass > 0, energy / mass.masked_fill(mass == 0, 1), uniform)
+    return (1 - strength) * uniform + strength * normalized
+
+
 def convolve(x, layer):
     """Stride-one 1D convolution with time before channels, for short CPU batches."""
     k = layer.kernel_size[0]
@@ -59,14 +69,20 @@ class TemporalCNN(nn.Module):
                 )
                 nn.init.zeros_(self.attention[-1].weight)
 
-    def forward(self, x):
+    def forward(self, x, gunshot=None, *, strength=0.5):
         h = F.relu(self.project(x))
         y = F.relu(convolve(h, self.first))
         z = F.relu(h + convolve(y, self.second))
         if self.attention is None:
+            if gunshot is not None:
+                raise ValueError("Sound routing requires attention for screams")
             hidden = torch.cat([z.mean(-2), z.std(-2, correction=0)], dim=-1)
         else:
             weights = self.attention(z).softmax(dim=-2)
+            if gunshot is not None:
+                weights = torch.where(
+                    gunshot[..., None, None], onset_weights(z, strength), weights
+                )
             hidden = weighted_stats(z, weights)
         return hidden, self.output(self.drop(hidden)).squeeze(-1)
 
@@ -95,7 +111,16 @@ def normalize_frames(frames, ids, mean, scale):
 
 
 def fit_frames(
-    ids, seed, epochs, validation=None, *, kernel, frames, scores_per_frame=0
+    ids,
+    seed,
+    epochs,
+    validation=None,
+    *,
+    kernel,
+    frames,
+    scores_per_frame=0,
+    routes=None,
+    strength=0.5,
 ):
     torch.manual_seed(seed)
     mean, scale = frame_stats(frames, ids)
@@ -106,12 +131,18 @@ def fit_frames(
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.0005, weight_decay=0.01)
     targets = torch.tensor([0, 1, 1, 1, 1], dtype=z.dtype)
     loss_fn = nn.BCEWithLogitsLoss(weight=torch.tensor([4.0, 1, 1, 1, 1]) / 1.6)
+
+    def classify(x, index, *, validating=False):
+        if routes is None:
+            return model(x[index])
+        return model(x[index], routes[int(validating)][index], strength=strength)
+
     scores = []
     for epoch in range(1, epochs + 1):
         model.train()
         for indices in torch.randperm(len(z)).split(45):
             optimizer.zero_grad(set_to_none=True)
-            hidden, logits = model(z[indices])
+            hidden, logits = classify(z, indices)
             loss = loss_fn(logits, targets.expand_as(logits)) + 0.5 * contrastive(
                 hidden, logits
             )
@@ -121,7 +152,12 @@ def fit_frames(
             model.eval()
             with torch.no_grad():
                 scores.append(
-                    torch.cat([model(batch)[1] for batch in held.split(45)]).numpy()
+                    torch.cat(
+                        [
+                            classify(held, slice(i, i + 45), validating=True)[1]
+                            for i in range(0, len(held), 45)
+                        ]
+                    ).numpy()
                 )
     if validation is not None:
         return np.stack(scores)

@@ -149,3 +149,17 @@ attention-score:
 	$(PY) -m room_or_screen.attention_verify --score
 
 attention: inputs test temporal-inputs attention-controls attention-fit attention-score
+
+.PHONY: hybrid hybrid-controls hybrid-fit hybrid-score
+hybrid-controls:
+	$(PY) -m room_or_screen.hybrid_train controls
+
+hybrid-fit:
+	$(PY) -m room_or_screen.hybrid_train hybrid
+	$(PY) -m room_or_screen.hybrid_train onset
+	$(PY) -m room_or_screen.hybrid_train flat_gun
+
+hybrid-score:
+	$(PY) -m room_or_screen.hybrid_verify --score
+
+hybrid: inputs test temporal-inputs hybrid-controls hybrid-fit hybrid-score
