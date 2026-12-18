@@ -1,54 +1,68 @@
 # Room or Screen
 
-Can a speech model tell when a background gunshot or scream came from a TV?
+I started with a question about 911 calls. A caller is speaking calmly, but someone is screaming in the background. How much should that scream affect the priority of the call? What if it’s coming from a TV?
 
-We made two versions of each clip. Both contain the same voice, sound and room response. One version also has a filter that simulates a TV speaker. We passed both versions through the same telephone channel.
+The caller’s words could be identical in both cases. Even a transcript that says `[screaming]` leaves out the part I care about. **Can a model tell where the scream came from?**
 
-A **false alarm** means the classifier called the version without the TV filter a replay. **Detection** tells us how many simulated replays it caught.
+My hypothesis is that the early layers of a speech recognizer retain clues about playback. I wanted to see if those clues survive telephone compression and carry over to TV brands the model hasn’t heard during training.
 
-## Which layer worked best?
+## How I tested it
 
-We [tested all 24 encoder layers](docs/layers.md). On 160 additional G.711 gunshots, layer 2 gave 56.0% false alarms and 85.0% detection. Layer 7 gave 62.6% and 83.8%. Layer 2 missed more scream replays. Its gunshot advantage also varied across sets.
+I made two versions of each two-second clip. I kept the voice, background sound, room response and volume the same. In one version, I filtered the background sound to simulate a TV speaker. I passed both versions through the same telephone channel.
 
-The comparisons below use layer 7.
+I used [NVIDIA’s Nemotron 3.5 ASR encoder](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) without changing its weights. I trained a small classifier on the output of each of its 24 layers. Each classifier heard one clip at a time.
 
-## Did telephone training help?
+I tested 33 simulated TV profiles from 19 brands. For each TV, I excluded its entire brand from training and threshold selection.
 
-The original 82% result came from a 300–3,400 Hz filter. We repeated that test on the same 40 gunshots.
+- A **false alarm** means the classifier reported a TV replay when I hadn’t added the TV filter.
+- **Replay detection** is the share of simulated replays the classifier caught.
 
-| Training | False alarms | Replays detected |
+## Why I track both rates
+
+In one test, I limited the audio to 300–3,400 Hz on 40 gunshot clips to approximate a telephone line. Training with three telephone codecs cut the false alarm rate by 21.3 percentage points. That looked promising until I counted the replays the classifier missed.
+
+| Layer 7 training | False alarms | Replay detection |
 |---|---:|---:|
 | Original audio | 82.1% | 94.3% |
 | Original audio plus G.711, G.722 and Opus | 60.8% | 80.3% |
 
-The second classifier missed more replays. When we matched detection at 94.3%, its false alarm rate rose to **81.5%**. We used test labels to match the rates. We could not set that cutoff in advance.
+When I adjusted the threshold to catch the same 94.3% of replays, false alarms went back up to **81.5%**. I needed the test labels to make that comparison. On a new call, I wouldn’t have them.
 
-## What happened on G.711?
+## What I found in the early layers
 
-We trained a separate classifier on G.711 µ-law audio. We set its cutoff using the training clips. Then we compared it with the original classifier on 320 new recordings. Both classifiers heard G.711 audio with 32 new room responses.
+I trained and tested on G.711 µ-law, a telephone codec. I set each classifier’s threshold using training data. Then I tested 160 additional gunshots and 160 additional screams with 32 new room responses.
 
-| Sound | Original false alarms | G.711 false alarms | Original detection | G.711 detection |
-|---|---:|---:|---:|---:|
-| 160 gunshots | 75.7% | 62.6% | 88.9% | 83.8% |
-| 160 screams | 64.7% | 66.7% | 79.0% | 82.5% |
+| Sound | Layer | False alarms | Replay detection |
+|---|---:|---:|---:|
+| Gunshot | 7 | 62.6% | 83.8% |
+| Gunshot | 2 | 56.0% | 85.0% |
+| Scream | 7 | 66.7% | 82.5% |
+| Scream | 2 | 56.2% | 79.3% |
 
-For gunshots, false alarms fell in all four groups of TV brands. The classifier still marked more than half of the gunshot references as replays.
+Layer 2 produced fewer false alarms for both sounds. It caught slightly more gunshot replays and missed more scream replays. I singled out layer 2 after seeing these results. On both smaller sets, it caught fewer gunshot replays than layer 7.
 
-## What this test can show
+I think the encoder picks up some of the changes I simulated. I still wouldn’t trust it to identify the source. Even at layer 2, the classifier labeled more than half of the clips without the TV filter as replays.
 
-We tested 33 simulated TV profiles from 19 brands. For each test, we kept the entire brand out of training. We used measured room responses and real codec software. We did not record physical TVs or emergency calls. **Do not use this score to dismiss a sound on a call.**
+## What would convince me
 
-[See the results by codec and TV group](docs/results.md) · [Read the method](docs/method.md) · [Check the test plan](docs/protocol.md)
+I’d like to record the same sound directly and through a physical TV, with the microphone in the same place. I’d repeat that test with different TVs, rooms and phones.
+
+So far, I’ve simulated TV playback. I haven’t tested real 911 calls. **I wouldn’t use this score to lower the priority of a call.**
+
+[Method and data sources](docs/method.md) · [Test plan](docs/protocol.md) · [Codec results](docs/results.md) · [All 24 layers](docs/layers.md)
 
 ## Run on a Mac
 
-We used an M1 Pro with 16 GB of memory. Allow 6 GB of free space. Install [uv](https://docs.astral.sh/uv/) and Apple's Command Line Tools. From the repository directory, run these commands.
+I ran this on an M1 Pro with 16 GB of memory. Install [uv](https://docs.astral.sh/uv/) and Apple’s Command Line Tools. From the repository directory, run these commands.
 
 ```sh
 make setup
 make run
 ```
 
-The first command creates a local Python environment and builds the AMR codec. The second downloads and checks the inputs, runs the tests, and writes the results to `results/`. It uses the Mac GPU when available. It does not play audio or access the microphone. Allow about 8 to 10 minutes on this Mac after the downloads.
+`make setup` creates a local Python environment and builds the AMR codec. `make run` downloads and verifies the inputs, runs the layer 7 experiment and writes the results to `results/`. It uses the Mac GPU when available. It doesn’t play audio or use the microphone.
 
-The default run trains small classifiers on layer 7 of the frozen Nemotron ASR encoder. Nemotron Decision is outside this test. To repeat the scoring with cached features, run `make score verify`. To test all 24 layers after setup, run `make layers`. Allow 18 GB of free space for the full sweep.
+Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 minutes after the downloads.
+
+- To repeat the scoring with cached features, run `make score verify`.
+- To test all 24 layers, run `make layers` after setup. Allow 18 GB of free space.
