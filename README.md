@@ -67,6 +67,12 @@ I replaced one scream with another and kept the speech, room and telephone chann
 
 I removed the 32 feature directions that changed most when I swapped background recordings during training. On 40 new screams, false alarms fell from 52.1% to 36.1%. Replay detection fell from 82.5% to 69.0%. [The recording swap test](docs/cues.md) covers both gunshots and screams.
 
+## Adversarial training
+
+I trained a second classifier to identify individual recordings. I rewarded the replay network when it made that task harder. On 44 new recordings, the stronger penalty cut gunshot false alarms from 48.3% to 42.0% and scream false alarms from 49.4% to 44.9%. It also missed 15 more gunshot replays and 28 more scream replays out of 726 per sound.
+
+Across six G.711 sets, no run reduced false alarms for both sounds while preserving replay detection for both. [Results and recording tests](docs/adversarial.md).
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -94,3 +100,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To train the small neural network and compare it with both linear classifiers, run `make nonlinear` after setup.
 - To repeat the matched pair experiments, run `make contrastive` after setup.
 - To test the effect of individual recordings, run `make cues` after setup.
+- To repeat the adversarial training experiment, run `make adversarial` after setup.
