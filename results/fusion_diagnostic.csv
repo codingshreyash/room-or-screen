@@ -1,0 +1,5 @@
+split,event,test_label_shift,must_exceed_for_fewer_fp,layer7_fp,joint_fp,layer7_detection,joint_detection
+confirm,Gunshot,-0.2829597,-0.4141218,0.5410354,0.5074179,0.8044508,0.8319129
+confirm,Screaming,-0.2829597,-0.6135538,0.5558712,0.5142045,0.7443182,0.7443182
+second,Gunshot,-0.470537,-0.6060623,0.6115057,0.5930398,0.8397254,0.8709754
+second,Screaming,-0.470537,-0.6431375,0.6399148,0.6027462,0.8108428,0.8108428

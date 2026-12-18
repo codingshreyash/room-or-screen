@@ -43,6 +43,12 @@ Layer 2 produced fewer false alarms for both sounds. It caught slightly more gun
 
 I think the encoder picks up some of the changes I simulated. I still wouldn’t trust it to identify the source. Even at layer 2, the classifier labeled more than half of the clips without the TV filter as replays.
 
+## What if I combine layers 2, 3 and 6?
+
+I trained one classifier on all three layers. On 192 new gunshots and 192 new screams sent through G.711, it made fewer false alarms than layer 7 in every group of TV brands. It caught 80.8% of gunshot replays, up from 80.4%. It caught 71.4% of scream replays, down from 74.4%.
+
+I lowered the cutoff and tested another 128 clips of each sound. The gap for screams narrowed to 14 fewer detections in 4,224 comparisons. The classifier still labeled **60.1% of the screams without a TV filter** as replays. [See the two tests and the effect of the cutoff](docs/fusion.md).
+
 ## What would convince me
 
 I’d like to record the same sound directly and through a physical TV, with the microphone in the same place. I’d repeat that test with different TVs, rooms and phones.
@@ -66,3 +72,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 
 - To repeat the scoring with cached features, run `make score verify`.
 - To test all 24 layers, run `make layers` after setup. Allow 18 GB of free space.
+- To combine layers 2, 3 and 6, run `make fusion` after setup. Allow 22 GB of free space.

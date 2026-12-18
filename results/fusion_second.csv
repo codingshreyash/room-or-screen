@@ -1,0 +1,9 @@
+event,policy,metric,sources,layer7,joint,delta,low,high
+Gunshot,preserve,false_alarm,128,0.6115057,0.499053,-0.1124527,-0.1915146,-0.0101259
+Gunshot,preserve,detection,128,0.8397254,0.8321496,-0.0075758,-0.0489888,0.043438
+Gunshot,conservative,false_alarm,128,0.6115057,0.5800189,-0.0314867,-0.1084849,0.0670401
+Gunshot,conservative,detection,128,0.8397254,0.8669508,0.0272254,-0.0091146,0.0694809
+Screaming,preserve,false_alarm,128,0.6399148,0.5485322,-0.0913826,-0.1640625,-0.0125
+Screaming,preserve,detection,128,0.8108428,0.772017,-0.0388258,-0.0969558,0.0178583
+Screaming,conservative,false_alarm,128,0.6399148,0.601089,-0.0388258,-0.1181932,0.0441825
+Screaming,conservative,detection,128,0.8108428,0.8075284,-0.0033144,-0.0607096,0.0523033

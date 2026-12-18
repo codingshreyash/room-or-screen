@@ -1,0 +1,17 @@
+event,policy,fold,profiles,sources,cutoff,baseline_fp,fp,baseline_tp,tp
+Gunshot,preserve,0,11,128,-1.4175985,71,46,1069,980
+Gunshot,preserve,1,8,128,-1.6653,80,69,921,937
+Gunshot,preserve,2,7,128,-1.7045564,82,75,832,872
+Gunshot,preserve,3,7,128,-1.9068789,84,75,725,726
+Gunshot,conservative,0,11,128,-1.8863538,71,60,1069,1070
+Gunshot,conservative,1,8,128,-2.0014762,80,75,921,961
+Gunshot,conservative,2,7,128,-2.2599777,82,86,832,881
+Gunshot,conservative,3,7,128,-2.2782484,84,84,725,750
+Screaming,preserve,0,11,128,-1.4175985,79,62,1066,962
+Screaming,preserve,1,8,128,-1.6653,84,74,895,857
+Screaming,preserve,2,7,128,-1.7045564,89,76,803,782
+Screaming,preserve,3,7,128,-1.9068789,77,73,661,660
+Screaming,conservative,0,11,128,-1.8863538,79,69,1066,1034
+Screaming,conservative,1,8,128,-2.0014762,84,79,895,885
+Screaming,conservative,2,7,128,-2.2599777,89,85,803,804
+Screaming,conservative,3,7,128,-2.2782484,77,79,661,688
