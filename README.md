@@ -73,6 +73,12 @@ I trained a second classifier to identify individual recordings. I rewarded the 
 
 Across six G.711 sets, no run reduced false alarms for both sounds while preserving replay detection for both. [Results and recording tests](docs/adversarial.md).
 
+## Separate penalties for gunshots and screams
+
+I gave each sound its own recording classifier and used a stronger penalty for gunshots. I tested 702 recordings of each sound on G.711. Gunshot false alarms fell from 48.7% to 43.9% and scream false alarms fell from 54.7% to 45.6%. Replay detection fell from 82.4% to 78.9% for gunshots and from 77.5% to 71.2% for screams.
+
+I tried six penalty pairs. None reduced false alarms for both sounds while preserving both detection rates on the combined recordings. [Results for both codecs and the cutoff checks](docs/separate.md).
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -101,3 +107,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To repeat the matched pair experiments, run `make contrastive` after setup.
 - To test the effect of individual recordings, run `make cues` after setup.
 - To repeat the adversarial training experiment, run `make adversarial` after setup.
+- To try separate penalties for gunshots and screams, run `make separate` after setup.
