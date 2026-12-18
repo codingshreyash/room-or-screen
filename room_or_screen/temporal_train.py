@@ -69,7 +69,7 @@ class TemporalCNN(nn.Module):
                 )
                 nn.init.zeros_(self.attention[-1].weight)
 
-    def forward(self, x, gunshot=None, *, strength=0.5):
+    def forward(self, x, gunshot=None, *, strength=0.5, gun_weights=None):
         h = F.relu(self.project(x))
         y = F.relu(convolve(h, self.first))
         z = F.relu(h + convolve(y, self.second))
@@ -80,9 +80,9 @@ class TemporalCNN(nn.Module):
         else:
             weights = self.attention(z).softmax(dim=-2)
             if gunshot is not None:
-                weights = torch.where(
-                    gunshot[..., None, None], onset_weights(z, strength), weights
-                )
+                if gun_weights is None:
+                    gun_weights = onset_weights(z, strength)
+                weights = torch.where(gunshot[..., None, None], gun_weights, weights)
             hidden = weighted_stats(z, weights)
         return hidden, self.output(self.drop(hidden)).squeeze(-1)
 
@@ -120,6 +120,7 @@ def fit_frames(
     frames,
     scores_per_frame=0,
     routes=None,
+    gun_weights=None,
     strength=0.5,
 ):
     torch.manual_seed(seed)
@@ -135,7 +136,14 @@ def fit_frames(
     def classify(x, index, *, validating=False):
         if routes is None:
             return model(x[index])
-        return model(x[index], routes[int(validating)][index], strength=strength)
+        rows = validation if validating else ids
+        weights = None if gun_weights is None else gun_weights[rows[index]]
+        return model(
+            x[index],
+            routes[int(validating)][index],
+            strength=strength,
+            gun_weights=weights,
+        )
 
     scores = []
     for epoch in range(1, epochs + 1):

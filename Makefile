@@ -163,3 +163,23 @@ hybrid-score:
 	$(PY) -m room_or_screen.hybrid_verify --score
 
 hybrid: inputs test temporal-inputs hybrid-controls hybrid-fit hybrid-score
+
+.PHONY: frequency frequency-inputs frequency-check frequency-controls frequency-fit frequency-score
+frequency-inputs: temporal-inputs
+	$(PY) -m room_or_screen.frequency_inputs
+
+frequency-check:
+	$(PY) -m room_or_screen.frequency_check
+
+frequency-controls:
+	$(PY) -m room_or_screen.frequency_train controls
+
+frequency-fit:
+	$(PY) -m room_or_screen.frequency_train frequency
+	$(PY) -m room_or_screen.frequency_train full_band
+	$(PY) -m room_or_screen.frequency_train broadband
+
+frequency-score:
+	$(PY) -m room_or_screen.hybrid_verify --frequency --score
+
+frequency: inputs test frequency-inputs frequency-check frequency-controls frequency-fit frequency-score

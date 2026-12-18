@@ -38,9 +38,11 @@ def verify_pool(
     networks=NETWORKS,
     methods=PENALTIES,
     baseline="contrastive",
+    comparisons=(),
 ):
     rows = [r for r in read(prefix + "_pooled") if r["channel"] == channel]
     assert len(rows) == len(networks) * 3 * len(POLICIES) * 2
+    rows.extend(comparisons)
     sources = [r for split in parts for r in records(split)]
     labels = np.array([r["label"] for r in sources])
     scores = {
@@ -76,7 +78,7 @@ def verify_pool(
                 )
 
             after = decision(r["method"])
-            delta = after.astype(int) - decision(baseline)
+            delta = after.astype(int) - decision(r.get("baseline", baseline))
             check(
                 r,
                 sources=ix.sum(),

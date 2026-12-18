@@ -52,7 +52,9 @@ class SoundRouter:
         return (train, predicted), (w, bias)
 
 
-def fit_hybrid(ids, seed, epochs, validation=None, *, frames, router, strength):
+def fit_hybrid(
+    ids, seed, epochs, validation=None, *, frames, router, strength, gun_weights=None
+):
     routes, (w, bias) = router.routes(ids, validation)
     params = fit_frames(
         ids,
@@ -63,6 +65,7 @@ def fit_hybrid(ids, seed, epochs, validation=None, *, frames, router, strength):
         kernel=1,
         scores_per_frame=1,
         routes=routes,
+        gun_weights=gun_weights,
         strength=strength,
     )
     if validation is None:
@@ -70,7 +73,7 @@ def fit_hybrid(ids, seed, epochs, validation=None, *, frames, router, strength):
     return params
 
 
-def train(method):
+def train(method, *, gun_weights=None):
     x = np.load(frame_file("train", "mulaw"), mmap_mode="c")
     assert x.shape == (2160, 26, DIM)
     ids = torch.arange(len(x)).reshape(360, 6)
@@ -81,7 +84,8 @@ def train(method):
         fit_hybrid,
         frames=torch.from_numpy(x),
         router=router,
-        strength=STRENGTHS[method],
+        strength=STRENGTHS[method] if gun_weights is None else None,
+        gun_weights=gun_weights,
     )
     OUT.mkdir(exist_ok=True)
     rows = []

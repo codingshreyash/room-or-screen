@@ -10,8 +10,9 @@ from threadpoolctl import threadpool_limits
 from .contrastive_verify import key, verify_tables
 from .fusion_eval import features, records, training_labels
 from .fusion_train import combined_features
-from .hybrid_eval import BASE, FITTED, FLIP, METHODS
-from .hybrid_train import CONTROLS, STRENGTHS, fit_router
+from .frequency_train import BANDS, frequency_weights
+from .hybrid_eval import BASE, FREQUENCY, TRANSIENT
+from .hybrid_train import STRENGTHS, fit_router
 from .layer_eval import FOLDS
 from .layer_train import checkpoint
 from .layer_verify import read
@@ -33,7 +34,7 @@ def verify_routers(nets):
         train = x[:, columns(fold)].astype(float).reshape(-1, x.shape[-1])
         w, b = fit_router(train, np.repeat(labels, 5))
         for (name, seed), p in nets.items():
-            if name in STRENGTHS:
+            if "route_weight" in p:
                 np.testing.assert_allclose(p["route_weight"][fold], w, atol=1e-10)
                 np.testing.assert_allclose(p["route_bias"][fold], b, atol=1e-10)
 
@@ -57,7 +58,7 @@ def native_routes(x, p):
 
 
 @torch.no_grad()
-def score_native(x, nets, gunshot, known):
+def score_native(x, nets, gunshot, known, *, study=TRANSIENT, bands=None):
     outputs = defaultdict(lambda: np.full((2, len(FOLDS), len(x)), np.nan))
     for ix, group, (name, seed), model, h in native_projections(x, nets):
         h = h.transpose(1, 2)
@@ -68,15 +69,24 @@ def score_native(x, nets, gunshot, known):
             stats = weighted_stats(z, model.attention(z).softmax(1))
         a = model.output(stats).view(-1, len(group) + 1)
         paths = {name: a}
-        if name in STRENGTHS:
-            g = model.output(
-                weighted_stats(z, onset_weights(z, STRENGTHS[name]))
-            ).reshape_as(a)
+        if name in STRENGTHS or name in BANDS:
+            if name in BANDS:
+                indices = [0] + (group + 1).tolist()
+                amplitudes = (
+                    torch.from_numpy(bands[ix][:, indices].copy())
+                    .double()
+                    .flatten(0, 1)
+                )
+                w = frequency_weights(amplitudes, name)
+            else:
+                w = onset_weights(z, STRENGTHS[name])
+            g = model.output(weighted_stats(z, w)).reshape_as(a)
             mask = np.column_stack((gunshot[0, group[0], ix], gunshot[1, group, ix].T))
             paths[name] = torch.where(torch.from_numpy(mask), g, a)
-            paths[name + "_known"] = torch.where(
-                torch.from_numpy(known[ix, None]), g, a
-            )
+            if name in study.candidates:
+                paths[name + "_known"] = torch.where(
+                    torch.from_numpy(known[ix, None]), g, a
+                )
         for label, values in paths.items():
             out = outputs[label, seed]
             out[0, group, ix] = values[:, 0].numpy()
@@ -85,8 +95,8 @@ def score_native(x, nets, gunshot, known):
     return outputs
 
 
-def check_routing(path, parts, routes):
-    rows = [r for r in read("hybrid_routing") if r["channel"] == path]
+def check_routing(path, parts, routes, source):
+    rows = [r for r in read(source) if r["channel"] == path]
     assert len(rows) == 4
     labels = np.array([r["label"] for split in parts for r in records(split)])
     predicted = np.concatenate([routes[split, path] for split in parts], axis=2)
@@ -104,9 +114,9 @@ def check_routing(path, parts, routes):
         )
 
 
-def check_sound_limits(parts, cuts, source):
+def check_sound_limits(parts, cuts, source, candidates):
     rows = read(source)
-    assert len(rows) == len(STRENGTHS) * 6
+    assert len(rows) == len(candidates) * 6
     labels = np.array([r["label"] for split in parts for r in records(split)])
     for r in rows:
         event = labels == r["event"]
@@ -129,18 +139,19 @@ def check_sound_limits(parts, cuts, source):
         )
 
 
-def verify(scoring=None):
+def verify(scoring=None, *, study=TRANSIENT):
+    prefix = study.name
     nets, cuts = {}, {}
     with np.load(checkpoint("mulaw", 7)) as old:
         cuts["layer7", "", "standard"] = old["limits"][:, 0, 2]
         old_scores = old["validation"][:, 0]
     labels = training_labels()
-    for name in FITTED:
+    for name in study.fitted:
         for seed, p in load_models(name).items():
             nets[name, seed] = p
             for policy in POLICIES:
                 cuts[name, seed, policy] = p[policy]
-                if name in STRENGTHS:
+                if name in study.candidates:
                     cuts[name + "_known", seed, policy] = p[policy]
             for f in range(4):
                 for sound in np.unique(labels):
@@ -158,19 +169,26 @@ def verify(scoring=None):
     for path in ("mulaw", "amr"):
         for split, paths in SETS.items():
             if path in paths:
-                route = native_routes(features(split, path), nets["hybrid", "347"])
+                route = native_routes(features(split, path), nets[study.name, "347"])
                 routes[split, path] = route
                 known = np.array([r["label"] == "Gunshot" for r in records(split)])
                 predictions[split, path] = score_native(
-                    load_frames(split, path), nets, route, known
+                    load_frames(split, path),
+                    nets,
+                    route,
+                    known,
+                    study=study,
+                    bands=study.bands(split, path),
                 )
                 print("Recomputed", split, path, flush=True)
     if scoring is not None:
         scoring.result()
-    totals = {key(r): r for r in read("hybrid")}
-    groups = {(key(r), int(r["fold"])): r for r in read("hybrid_folds")}
+    totals = {key(r): r for r in read(prefix)}
+    groups = {(key(r), int(r["fold"])): r for r in read(prefix + "_folds")}
     prior = {
-        key(r): r for r in read("attention") if r["method"] in ("layer7", *CONTROLS)
+        key(r): r
+        for r in read(study.prior)
+        if r["method"] in ("layer7", *study.controls)
     }
     assert (len(totals), len(groups), len(prior)) == (1320, 5280, 456)
     collected = defaultdict(dict)
@@ -180,29 +198,45 @@ def verify(scoring=None):
         collected[path][split] = data
 
     verify_tables({}, cuts, SETS, totals, groups, prior, [], extra=add_frames)
-    check_sound_limits(collected["mulaw"], cuts, "hybrid_sound_limits")
-    check_sound_limits(collected["amr"], cuts, "hybrid_amr_sound_limits")
+    check_sound_limits(
+        collected["mulaw"], cuts, prefix + "_sound_limits", study.candidates
+    )
+    check_sound_limits(
+        collected["amr"], cuts, prefix + "_amr_sound_limits", study.candidates
+    )
     for path, parts in collected.items():
-        check_routing(path, parts, routes)
+        check_routing(path, parts, routes, prefix + "_routing")
         verify_brands(
-            path, parts, cuts, source="hybrid_brands", methods=METHODS, flip_pair=FLIP
+            path,
+            parts,
+            cuts,
+            source=prefix + "_brands",
+            methods=study.methods,
+            flip_pair=study.flip,
         )
+        comparisons = []
+        if study == FREQUENCY:
+            comparisons = [
+                r for r in read("frequency_comparisons") if r["channel"] == path
+            ]
+            assert len(comparisons) == 3 * 2 * 3 * len(POLICIES) * 2
         verify_pool(
             path,
             parts,
             cuts,
-            prefix="hybrid",
-            networks=METHODS,
-            methods=STRENGTHS,
+            prefix=prefix,
+            networks=study.methods,
+            methods=study.candidates,
             baseline=BASE,
+            comparisons=comparisons,
         )
 
 
-def score():
+def score(study):
     from .hybrid_eval import evaluate
 
     with threadpool_limits(limits=1):
-        evaluate()
+        evaluate(study)
 
 
 if __name__ == "__main__":
@@ -212,11 +246,17 @@ if __name__ == "__main__":
         action="store_true",
         help="Score with NumPy in parallel with verification",
     )
+    parser.add_argument(
+        "--frequency",
+        action="store_true",
+        help="Use the audio frequency bands for gunshots",
+    )
     args = parser.parse_args()
+    study = FREQUENCY if args.frequency else TRANSIENT
     torch.set_num_threads(2)
     with threadpool_limits(limits=1, user_api="blas"):
         if args.score:
             with ProcessPoolExecutor(1) as pool:
-                verify(pool.submit(score))
+                verify(pool.submit(score, study), study=study)
         else:
-            verify()
+            verify(study=study)
