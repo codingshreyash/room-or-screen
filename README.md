@@ -6,6 +6,12 @@ We made two versions of each clip. Both contain the same voice, sound and room r
 
 A **false alarm** means the classifier called the version without the TV filter a replay. **Detection** tells us how many simulated replays it caught.
 
+## Which layer worked best?
+
+We [tested all 24 encoder layers](docs/layers.md). On 160 additional G.711 gunshots, layer 2 gave 56.0% false alarms and 85.0% detection. Layer 7 gave 62.6% and 83.8%. Layer 2 missed more scream replays. Its gunshot advantage also varied across sets.
+
+The comparisons below use layer 7.
+
 ## Did telephone training help?
 
 The original 82% result came from a 300–3,400 Hz filter. We repeated that test on the same 40 gunshots.
@@ -45,4 +51,4 @@ make run
 
 The first command creates a local Python environment and builds the AMR codec. The second downloads and checks the inputs, runs the tests, and writes the results to `results/`. It uses the Mac GPU when available. It does not play audio or access the microphone. Allow about 8 to 10 minutes on this Mac after the downloads.
 
-The experiment trains small classifiers on layer 7 of the frozen Nemotron ASR encoder. Nemotron Decision is outside this test. To repeat the scoring with cached features, run `make score verify`.
+The default run trains small classifiers on layer 7 of the frozen Nemotron ASR encoder. Nemotron Decision is outside this test. To repeat the scoring with cached features, run `make score verify`. To test all 24 layers after setup, run `make layers`. Allow 18 GB of free space for the full sweep.
