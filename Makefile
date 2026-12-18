@@ -42,3 +42,17 @@ layer-results:
 	$(PY) -m room_or_screen.layer_verify
 
 layers: inputs test layer-features layer-fits layer-results
+
+.PHONY: fusion fusion-inputs fusion-fit fusion-score
+fusion-inputs:
+	$(PY) -m room_or_screen.fusion_inputs
+
+fusion-fit:
+	$(PY) -m room_or_screen.fusion_train
+
+fusion-score:
+	$(PY) -m room_or_screen.fusion_eval
+	$(PY) -m room_or_screen.fusion_followup
+	$(PY) -m room_or_screen.fusion_verify
+
+fusion: inputs test layer-features layer-fits fusion-inputs fusion-fit fusion-score

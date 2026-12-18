@@ -15,7 +15,7 @@ from .channels import channel
 
 
 class Encoder:
-    def __init__(self, device, *, all_layers=False):
+    def __init__(self, device, *, all_layers=False, depth=24):
         torch.set_num_threads(4)
         cfg = json.loads((INPUT / "processor_config.json").read_text())[
             "feature_extractor"
@@ -31,8 +31,10 @@ class Encoder:
         self.net = model.encoder.eval().requires_grad_(False)
         self.all_layers = all_layers
         assert len(self.net.layers) == 24
-        if not all_layers:
-            self.net.layers = self.net.layers[:7]
+        if not 1 <= depth <= 24:
+            raise ValueError(depth)
+        self.depth = depth if all_layers else 7
+        self.net.layers = self.net.layers[: self.depth]
         self.net.to(device)
         self.device = device
         self.hidden = []
@@ -61,7 +63,7 @@ class Encoder:
         mask = out.attention_mask.cpu().bool()
         assert torch.all(mask == mask[0])
         if self.all_layers:
-            assert len(self.hidden) == 24
+            assert len(self.hidden) == self.depth
             h = torch.stack(self.hidden).cpu()
             self.hidden.clear()
             assert torch.allclose(h[-1], out.last_hidden_state.cpu(), atol=1e-5)

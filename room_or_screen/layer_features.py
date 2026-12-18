@@ -1,4 +1,4 @@
-"""One forward pass for 24 layers. Store each layer contiguously for fitting."""
+"""One forward pass for all requested layers. Store each layer contiguously for fitting."""
 import sys
 import tempfile
 import time
@@ -15,12 +15,20 @@ from .features import Encoder
 
 
 def extract(encoder, split, paths, size):
-    output = CACHE / "layers"
+    output = CACHE / ("fusion" if split in ("confirm", "second") else "layers")
+    assert encoder.depth == (7 if split in ("confirm", "second") else 24)
     output.mkdir(exist_ok=True)
     paths = [path for path in paths if not (output / f"{split}_{path}.npy").exists()]
     if not paths:
         return
-    count = {"train": 2160, "test": 2720, "fresh": 2040, "check": 10880}[split]
+    count = {
+        "train": 2160,
+        "test": 2720,
+        "fresh": 2040,
+        "check": 10880,
+        "confirm": 13056,
+        "second": 8704,
+    }[split]
     # The largest split would otherwise keep 1.4 GB of audio in RAM throughout.
     with tempfile.TemporaryFile(dir=output) as work:
         raw = np.memmap(work, mode="w+", dtype="f4", shape=(count, LENGTH))
@@ -32,7 +40,7 @@ def extract(encoder, split, paths, size):
         dest = output / f"{split}_{path}.npy"
         tmp = dest.with_suffix(".partial")
         features = np.lib.format.open_memmap(
-            tmp, mode="w+", dtype="f4", shape=(24, count, 2048)
+            tmp, mode="w+", dtype="f4", shape=(encoder.depth, count, 2048)
         )
         done = 0
         with ThreadPoolExecutor(max_workers=4) as pool:

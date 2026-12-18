@@ -30,10 +30,10 @@ def normalize(x):
     return x / rms
 
 
-def speeches(sources):
+def speeches(sources, filename="librispeech-clean.parquet"):
     needed = {r["utterance"]: r["speaker"] for r in sources}
     out = {}
-    corpus = pq.ParquetFile(INPUT / "librispeech-clean.parquet")
+    corpus = pq.ParquetFile(INPUT / filename)
     for batch in corpus.iter_batches(
         batch_size=64, columns=["id", "speaker_id", "audio"]
     ):
@@ -52,9 +52,9 @@ def speeches(sources):
     return out
 
 
-def room_filters():
+def room_filters(manifest="rooms"):
     with ZipFile(INPUT / "Audio.zip") as z:
-        for r in table("rooms"):
+        for r in table(manifest):
             recording = z.read(r["file"])
             if hashlib.sha256(recording).hexdigest() != r["sha256"]:
                 raise ValueError(f"Room response does not match {r['id']}")
@@ -85,11 +85,13 @@ def tv_filters():
 def stimuli(split):
     """Order within a group is reference, then each candidate TV."""
     training = split == "train"
-    sources = {r["source"]: r for r in table("sources") if r["split"] == split}
-    speech = speeches(sources.values())
-    rooms = dict(room_filters())
+    prefix = split + "/" if split in ("confirm", "second") else ""
+    filename = "libri-validation.parquet" if prefix else "librispeech-clean.parquet"
+    sources = {r["source"]: r for r in table(prefix + "sources") if r["split"] == split}
+    speech = speeches(sources.values(), filename)
+    rooms = dict(room_filters(prefix + "rooms"))
     tv = dict(tv_filters())
-    for row in table("train" if training else "test"):
+    for row in table("train" if training else prefix + "test"):
         key = row["source"]
         if key not in sources:
             continue

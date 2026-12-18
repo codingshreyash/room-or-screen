@@ -33,12 +33,12 @@ def assign_paths(groups, sources):
     return np.array([assignment[r["source"]].pop() for r in groups])
 
 
-def fit(x, y):
+def fit(x, y, *, c=0.01):
     scale = StandardScaler()
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=FutureWarning, module="sklearn")
         model = LogisticRegression(
-            C=0.01,
+            C=c,
             class_weight="balanced",
             solver="liblinear",
             random_state=347,
@@ -66,13 +66,14 @@ def cutoffs(scores):
     )
 
 
-def fit_folds(condition, features):
+def fit_folds(condition, features, *, c=0.01):
     """Fit on the selected channel per group. Calibrate on each available path."""
     groups = table("train")
     sources = {r["source"]: r for r in table("sources")}
     speakers = np.array([sources[r["source"]]["speaker"] for r in groups])
     cv = list(GroupKFold(4).split(groups, groups=speakers))
-    features = features.reshape(len(features), len(groups), 6, 2048)
+    width = features.shape[-1]
+    features = features.reshape(len(features), len(groups), 6, width)
     validation = []
     assert np.isfinite(features).all()
     path_index = (
@@ -92,7 +93,7 @@ def fit_folds(condition, features):
         held = np.full(X.shape[:-1], np.nan)
 
         def estimate(idx):
-            return fit(train_x[idx].reshape(-1, 2048), truth[idx].reshape(-1))
+            return fit(train_x[idx].reshape(-1, width), truth[idx].reshape(-1), c=c)
 
         for a, b in cv:
             assert set(speakers[a]).isdisjoint(speakers[b])
