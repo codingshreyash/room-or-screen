@@ -82,3 +82,16 @@ contrastive-score:
 	$(PY) -m room_or_screen.contrastive_verify
 
 contrastive: inputs test contrastive-inputs contrastive-fit contrastive-score
+
+.PHONY: cues cue-inputs cue-fit cue-score
+cue-inputs:
+	$(PY) -m room_or_screen.cue_inputs
+
+cue-fit:
+	$(PY) -m room_or_screen.cue_train
+
+cue-score:
+	$(PY) -m room_or_screen.cue_eval
+	$(PY) -m room_or_screen.cue_verify
+
+cues: inputs test cue-inputs cue-fit cue-score

@@ -15,7 +15,7 @@ CACHE = ROOT / "cache"
 INPUT = CACHE / "input"
 LENGTH = 32000
 ANCHOR = "AVS325KS"
-EXTRA_SETS = {"confirm": 384, "second": 256, "reserve": 80, "paired": 240}
+EXTRA_SETS = {"confirm": 384, "second": 256, "reserve": 80, "paired": 240, "cues": 80}
 
 
 def table(name):
@@ -83,7 +83,7 @@ def tv_filters():
     yield ANCHOR, firwin2(1025, hz, 10 ** (db / 20), fs=16000)
 
 
-def stimuli(split):
+def stimuli(split, *, assignments=None, references_only=False):
     """Order within a group is reference, then each candidate TV."""
     training = split == "train"
     prefix = split + "/" if split in EXTRA_SETS else ""
@@ -92,11 +92,14 @@ def stimuli(split):
     speech = speeches(sources.values(), filename)
     rooms = dict(room_filters(prefix + "rooms"))
     tv = dict(tv_filters())
-    for row in table("train" if training else prefix + "test"):
+    if assignments is None:
+        assignments = table("train" if training else prefix + "test")
+    for row in assignments:
         key = row["source"]
         if key not in sources:
             continue
-        r = sources[key]
+        r = sources[row.get("background", key)]
+        voice = sources[row.get("voice", key)]
         event, sr = sf.read(
             INPUT / r["path"], start=int(r["start"]), frames=LENGTH, dtype="float32"
         )
@@ -117,12 +120,12 @@ def stimuli(split):
             else:
                 y, start = fftconvolve(room, tv[dev]), first + 512
             bg = normalize(y[start : start + LENGTH].astype("f4"))
-            mixes.append(speech[r["utterance"]] + 10 ** (-6 / 20) * bg)
+            mixes.append(speech[voice["utterance"]] + 10 ** (-6 / 20) * bg)
         # Preserve the level difference between the voice and the event. Give
         # the reference and every replay the same headroom if a peak is too high.
         peak = max(float(np.max(abs(m))) for m in mixes)
         gain = min(0.05, 0.99 / peak)
         if gain < 0.05:
             print(f"Shared peak adjustment for {key}, gain {gain:.6f}")
-        for mix in mixes:
+        for mix in mixes[:1] if references_only else mixes:
             yield mix * gain

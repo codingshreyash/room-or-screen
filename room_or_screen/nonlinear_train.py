@@ -1,4 +1,5 @@
 """Train a small replay classifier without loading any evaluation clips."""
+from functools import partial
 from time import monotonic
 
 import numpy as np
@@ -32,12 +33,19 @@ def network(dim):
     )
 
 
-def fit(x, seed, epochs, validation=None, *, auxiliary=None):
+def fit(x, seed, epochs, validation=None, *, auxiliary=None, projection=None):
     # Each row holds the same event, voice and room under five conditions.
     torch.manual_seed(seed)
     mean = x.mean((0, 1))
     scale = x.std((0, 1), correction=0).clamp_min(1e-8)
     z = (x - mean) / scale
+    if validation is not None:
+        held = (validation - mean) / scale
+    if projection is not None:
+        remove = projection(scale)
+        z = remove(z)
+        if validation is not None:
+            held = remove(held)
     model = network(z.shape[-1])
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.0005, weight_decay=0.01)
     targets = torch.tensor([0, 1, 1, 1, 1], dtype=z.dtype)
@@ -57,13 +65,17 @@ def fit(x, seed, epochs, validation=None, *, auxiliary=None):
         if validation is not None and epoch in EPOCHS:
             model.eval()
             with torch.no_grad():
-                scores.append(model((validation - mean) / scale).squeeze(-1).numpy())
+                scores.append(model(held).squeeze(-1).numpy())
     if validation is not None:
         return np.stack(scores)
+    weight = model[0].weight.detach()
+    if projection is not None:
+        # The projection is symmetric. Fold it into the first layer for inference.
+        weight = remove(weight)
     return dict(
         mean=mean.numpy(),
         scale=scale.numpy(),
-        weight=model[0].weight.detach().numpy(),
+        weight=weight.numpy(),
         bias=model[0].bias.detach().numpy(),
         output=model[3].weight.detach().numpy(),
         intercept=model[3].bias.detach().numpy(),
@@ -80,7 +92,7 @@ def sound_auc(scores, labels):
     return auc
 
 
-def fit_seed(seed, x, speakers, method="mlp", auxiliary=None):
+def fit_seed(seed, x, speakers, method="mlp", auxiliary=None, projection=None):
     labels = training_labels()
     splits = list(GroupKFold(4).split(np.arange(len(x)), groups=speakers))
     with np.load(checkpoint("mulaw", 7)) as baseline:
@@ -94,7 +106,15 @@ def fit_seed(seed, x, speakers, method="mlp", auxiliary=None):
         held = np.full((len(EPOCHS), *train.shape[:2]), np.nan)
         for a, b in splits:
             assert set(speakers[a]).isdisjoint(speakers[b])
-            held[:, b] = fit(train[a], seed, max(EPOCHS), train[b], auxiliary=auxiliary)
+            project = partial(projection, a) if projection is not None else None
+            held[:, b] = fit(
+                train[a],
+                seed,
+                max(EPOCHS),
+                train[b],
+                auxiliary=auxiliary,
+                projection=project,
+            )
         assert np.isfinite(held).all()
         auc = np.array([sound_auc(scores, labels) for scores in held])
         pick = int(auc.min(axis=1).argmax())
@@ -109,7 +129,12 @@ def fit_seed(seed, x, speakers, method="mlp", auxiliary=None):
                     selected=int(i == pick),
                 )
             )
-        params = fit(train, seed, EPOCHS[pick], auxiliary=auxiliary)
+        project = (
+            partial(projection, np.arange(len(train)))
+            if projection is not None
+            else None
+        )
+        params = fit(train, seed, EPOCHS[pick], auxiliary=auxiliary, projection=project)
         common = shared_cutoff(old[fold], held[pick], labels, limits[fold])
         result.append(
             dict(**params, validation=held[pick], preserve=common, epochs=EPOCHS[pick])
@@ -134,7 +159,7 @@ def fit_seed(seed, x, speakers, method="mlp", auxiliary=None):
     return rows
 
 
-def run(method="mlp", auxiliary=None):
+def run(method="mlp", auxiliary=None, projection=None):
     OUT.mkdir(exist_ok=True)
     source = {r["source"]: r for r in table("sources")}
     speakers = np.array([source[r["source"]]["speaker"] for r in table("train")])
@@ -142,7 +167,11 @@ def run(method="mlp", auxiliary=None):
     assert tuple(x.shape) == (360, 6, 6144)
     save(
         "nonlinear_training" if method == "mlp" else f"{method}_training",
-        [r for seed in SEEDS for r in fit_seed(seed, x, speakers, method, auxiliary)],
+        [
+            r
+            for seed in SEEDS
+            for r in fit_seed(seed, x, speakers, method, auxiliary, projection)
+        ],
     )
 
 

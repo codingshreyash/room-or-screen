@@ -17,10 +17,23 @@ def ordering(ref, tv):
 
 def evaluate(split, channel, linear, limits, totals, groups, differences):
     x = features(split, channel)
-    rows = records(split)
     fits = {(m, s, p): f for m, s, p, f in models(x, linear, limits)}
     for method in METHODS:
         fits.update({(m, s, p): f for m, s, p, f in neural_models(x, method)})
+    report(
+        split,
+        channel,
+        fits,
+        METHODS,
+        ("layer7", "linear", "mlp"),
+        totals,
+        groups,
+        differences,
+    )
+
+
+def report(split, channel, fits, candidates, baselines, totals, groups, differences):
+    rows = records(split)
     for sound in SOUNDS:
         ix = [i for i, r in enumerate(rows) if r["label"] == sound]
         selected = [rows[i] for i in ix]
@@ -58,19 +71,17 @@ def evaluate(split, channel, linear, limits, totals, groups, differences):
                         tp=int(tp[mask].sum()),
                     )
                 )
-            if method not in METHODS:
+            if method not in candidates:
                 continue
-            for baseline in (
-                ("layer7", "", "standard"),
-                ("linear", "", policy),
-                ("mlp", seed, policy),
-            ):
-                before = predictions[baseline].decisions()
+            for baseline in baselines:
+                base_seed = "" if baseline in ("layer7", "linear") else seed
+                rule = "standard" if baseline == "layer7" else policy
+                before = predictions[baseline, base_seed, rule].decisions()
                 for metric, d, low, high in changes(before, (fp, tp), selected):
                     differences.append(
                         dict(
                             **key,
-                            baseline=baseline[0],
+                            baseline=baseline,
                             metric=metric,
                             delta=d,
                             low=low,

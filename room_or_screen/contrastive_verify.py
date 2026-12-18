@@ -42,13 +42,21 @@ def verify():
     groups = {(key(r), int(r["fold"])): r for r in read("contrastive_folds")}
     prior = {key(r): r for r in read("nonlinear")}
     assert len(totals) == 294 and len(groups) == 1176 and len(prior) == 90
+    changes = read("contrastive_changes")
+    assert len(changes) == 1008
+    verify_tables(nets, cuts, SETS, totals, groups, prior, changes)
+
+
+def verify_tables(nets, cuts, sets, totals, groups, prior, changes):
     actual = {}
-    for split, paths in SETS.items():
+    for split, paths in sets.items():
         labels = np.array([r["label"] for r in records(split)])
         for path in paths:
             x = features(split, path)
             old = dense_scores(x, "mulaw")
-            data = {("layer7", ""): old["layer7"], ("linear", ""): old["joint"]}
+            data = {("layer7", ""): old["layer7"]}
+            if ("linear", "", "preserve") in cuts:
+                data["linear", ""] = old["joint"]
             data.update({model: replay(x, params) for model, params in nets.items()})
             for model, scores in data.items():
                 for sound in np.unique(labels):
@@ -80,16 +88,14 @@ def verify():
                             )
             print("Verified", split, path, flush=True)
     assert prior.keys() <= actual.keys() == totals.keys()
-    changes = read("contrastive_changes")
-    assert len(changes) == 1008
     for r in changes:
         baseline, metric = r["baseline"], r["metric"]
-        seed = r["seed"] if baseline == "mlp" else ""
+        seed = "" if baseline in ("layer7", "linear") else r["seed"]
         policy = "standard" if baseline == "layer7" else r["policy"]
         before = key(r)[:3] + (baseline, seed, policy)
         check(r, delta=actual[key(r)][metric] - actual[before][metric])
     print(
-        "Verified all 294 rows, 1,176 fold counts, 1,008 differences and 90 earlier results."
+        f"Verified {len(totals)} rows, {len(groups)} fold counts, {len(changes)} differences and {len(prior)} earlier results."
     )
 
 
