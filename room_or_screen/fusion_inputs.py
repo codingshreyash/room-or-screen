@@ -2,18 +2,23 @@
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
-from .audio import table
+from .audio import EXTRA_SETS, table
 from .fetch import EVENTS, SPEECH, fetch
 
 
 def verify_inputs(split):
     old = table("sources")
-    if split == "second":
-        old += table("confirm/sources")
+    for prior in EXTRA_SETS:
+        if prior == split:
+            break
+        old += table(prior + "/sources")
     new = table(split + "/sources")
-    for field in ("speaker", "utterance", "source", "sha256"):
+    for field in ("utterance", "source", "sha256"):
         assert {r[field] for r in new}.isdisjoint(r[field] for r in old)
-    assert len({r["sha256"] for r in new}) == {"confirm": 384, "second": 256}[split]
+    # The reserve uses different speech from the 40 evaluation speakers.
+    prior_speakers = table("sources") if split == "reserve" else old
+    assert {r["speaker"] for r in new}.isdisjoint(r["speaker"] for r in prior_speakers)
+    assert len(new) == len({r["sha256"] for r in new}) == EXTRA_SETS[split]
     files = {r["path"]: (EVENTS + quote(r["path"]), r["sha256"]) for r in new}
     files["libri-validation.parquet"] = (
         SPEECH.replace("/clean/test/", "/clean/validation/"),

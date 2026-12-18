@@ -56,3 +56,16 @@ fusion-score:
 	$(PY) -m room_or_screen.fusion_verify
 
 fusion: inputs test layer-features layer-fits fusion-inputs fusion-fit fusion-score
+
+.PHONY: nonlinear nonlinear-inputs nonlinear-fit nonlinear-score
+nonlinear-inputs:
+	$(PY) -m room_or_screen.nonlinear_inputs
+
+nonlinear-fit:
+	$(PY) -m room_or_screen.nonlinear_train
+
+nonlinear-score:
+	$(PY) -m room_or_screen.nonlinear_eval
+	$(PY) -m room_or_screen.nonlinear_verify
+
+nonlinear: inputs test nonlinear-inputs nonlinear-fit nonlinear-score

@@ -3,7 +3,7 @@
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from .audio import table
+from .audio import EXTRA_SETS, table
 from .evaluate import changes, save, stimulus_rows
 from .fusion_train import LAYERS, OUT, PATHS
 from .layer_calibration import threshold
@@ -25,14 +25,14 @@ COMBINATIONS = ("joint", "average")
 
 
 def records(split):
-    if split not in ("confirm", "second"):
+    if split not in EXTRA_SETS:
         return stimulus_rows(split)
     by_id = {r["source"]: r for r in table(split + "/sources")}
     return [by_id[r["source"]] for r in table(split + "/test")]
 
 
 def features(split, path):
-    if split not in ("confirm", "second"):
+    if split not in EXTRA_SETS:
         return load_features(split, path)
     x = np.load(OUT / f"{split}_{path}.npy", mmap_mode="r")
     return x.reshape(7, len(records(split)), len(FOLDS) + 1, 2048)

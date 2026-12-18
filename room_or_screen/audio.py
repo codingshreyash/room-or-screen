@@ -15,6 +15,7 @@ CACHE = ROOT / "cache"
 INPUT = CACHE / "input"
 LENGTH = 32000
 ANCHOR = "AVS325KS"
+EXTRA_SETS = {"confirm": 384, "second": 256, "reserve": 80}
 
 
 def table(name):
@@ -85,7 +86,7 @@ def tv_filters():
 def stimuli(split):
     """Order within a group is reference, then each candidate TV."""
     training = split == "train"
-    prefix = split + "/" if split in ("confirm", "second") else ""
+    prefix = split + "/" if split in EXTRA_SETS else ""
     filename = "libri-validation.parquet" if prefix else "librispeech-clean.parquet"
     sources = {r["source"]: r for r in table(prefix + "sources") if r["split"] == split}
     speech = speeches(sources.values(), filename)

@@ -19,17 +19,20 @@ from .layer_eval import FOLDS
 from .layer_train import checkpoint
 
 
-def conservative_limits():
+def conservative_limits(candidate=None):
     groups = table("train")
     source = {r["source"]: r for r in table("sources")}
     speakers = np.asarray([source[g["source"]]["speaker"] for g in groups])
     ids = np.unique(speakers)
     rows = [np.flatnonzero(speakers == s) for s in ids]
     labels = training_labels()
-    with np.load(checkpoint("mulaw", 7)) as old, np.load(OUT / "mulaw.npz") as joint:
+    with np.load(checkpoint("mulaw", 7)) as old:
         baseline = old["validation"][:, 0]
         cutoff = old["limits"][:, 0, 2]
-        candidate = joint["joint_validation"][:, 0]
+    if candidate is None:
+        with np.load(OUT / "mulaw.npz") as joint:
+            candidate = joint["joint_validation"][:, 0]
+    assert candidate.shape == baseline.shape
     rng = np.random.default_rng(237)
     draws = rng.integers(len(ids), size=(4000, len(ids)))
     limits = []

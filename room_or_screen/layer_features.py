@@ -9,14 +9,14 @@ from itertools import batched
 import numpy as np
 import torch
 
-from .audio import CACHE, LENGTH, stimuli
+from .audio import CACHE, EXTRA_SETS, LENGTH, stimuli
 from .channels import channel
 from .features import Encoder
 
 
 def extract(encoder, split, paths, size):
-    output = CACHE / ("fusion" if split in ("confirm", "second") else "layers")
-    assert encoder.depth == (7 if split in ("confirm", "second") else 24)
+    output = CACHE / ("fusion" if split in EXTRA_SETS else "layers")
+    assert encoder.depth == (7 if split in EXTRA_SETS else 24)
     output.mkdir(exist_ok=True)
     paths = [path for path in paths if not (output / f"{split}_{path}.npy").exists()]
     if not paths:
@@ -26,8 +26,7 @@ def extract(encoder, split, paths, size):
         "test": 2720,
         "fresh": 2040,
         "check": 10880,
-        "confirm": 13056,
-        "second": 8704,
+        **{name: size * 34 for name, size in EXTRA_SETS.items()},
     }[split]
     # The largest split would otherwise keep 1.4 GB of audio in RAM throughout.
     with tempfile.TemporaryFile(dir=output) as work:
