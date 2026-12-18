@@ -23,6 +23,10 @@ def rates():
                 if policy == "preserve":
                     parts[name, seed].append(prediction)
     models = {k: combine(v) for k, v in parts.items()}
+    yield from matched_rates(models, labels)
+
+
+def matched_rates(models, labels):
     for (name, seed), pred in models.items():
         if name == "contrastive":
             continue

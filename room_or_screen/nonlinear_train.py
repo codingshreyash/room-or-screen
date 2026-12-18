@@ -101,7 +101,15 @@ def sound_auc(scores, labels):
 
 
 def fit_seed(
-    seed, x, speakers, method="mlp", auxiliary=None, projection=None, adversary=None
+    seed,
+    x,
+    speakers,
+    method="mlp",
+    auxiliary=None,
+    projection=None,
+    adversary=None,
+    *,
+    trainer=fit,
 ):
     labels = training_labels()
     splits = list(GroupKFold(4).split(np.arange(len(x)), groups=speakers))
@@ -116,6 +124,8 @@ def fit_seed(
         held = np.full((len(EPOCHS), *train.shape[:2]), np.nan)
 
         def options(indices):
+            if auxiliary is None and projection is None and adversary is None:
+                return {}
             return dict(
                 auxiliary=auxiliary,
                 projection=partial(projection, indices)
@@ -128,7 +138,7 @@ def fit_seed(
 
         for a, b in splits:
             assert set(speakers[a]).isdisjoint(speakers[b])
-            held[:, b] = fit(train[a], seed, max(EPOCHS), train[b], **options(a))
+            held[:, b] = trainer(train[a], seed, max(EPOCHS), train[b], **options(a))
         assert np.isfinite(held).all()
         auc = np.array([sound_auc(scores, labels) for scores in held])
         pick = int(auc.min(axis=1).argmax())
@@ -143,7 +153,7 @@ def fit_seed(
                     selected=int(i == pick),
                 )
             )
-        params = fit(train, seed, EPOCHS[pick], **options(np.arange(len(train))))
+        params = trainer(train, seed, EPOCHS[pick], **options(np.arange(len(train))))
         common = shared_cutoff(old[fold], held[pick], labels, limits[fold])
         result.append(
             dict(**params, validation=held[pick], preserve=common, epochs=EPOCHS[pick])

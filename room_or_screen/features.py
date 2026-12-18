@@ -45,7 +45,13 @@ class Encoder:
         self.hidden.append(output if torch.is_tensor(output) else output[0])
 
     @torch.inference_mode()
-    def __call__(self, x):
+    def __call__(self, x, *, frame_layers=None):
+        if frame_layers is not None and (
+            not self.all_layers
+            or not frame_layers
+            or any(not 1 <= k <= self.depth for k in frame_layers)
+        ):
+            raise ValueError("Requested frame layer is unavailable")
         m = self.mel(
             list(x),
             sampling_rate=16000,
@@ -64,6 +70,13 @@ class Encoder:
         assert torch.all(mask == mask[0])
         if self.all_layers:
             assert len(self.hidden) == self.depth
+            if frame_layers is not None:
+                # Keep the time axis and concatenate channels in layer order.
+                h = torch.cat([self.hidden[k - 1] for k in frame_layers], dim=-1).cpu()
+                self.hidden.clear()
+                valid = h[:, mask[0], :]
+                assert torch.isfinite(valid).all()
+                return valid.numpy()
             h = torch.stack(self.hidden).cpu()
             self.hidden.clear()
             assert torch.allclose(h[-1], out.last_hidden_state.cpu(), atol=1e-5)

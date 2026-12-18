@@ -122,3 +122,17 @@ separate-score:
 	$(PY) -m room_or_screen.separate_limits
 
 separate: inputs test adversarial-inputs separate-check-set adversarial-fit separate-fit separate-score
+
+.PHONY: temporal temporal-inputs temporal-fit temporal-score
+temporal-inputs: adversarial-inputs separate-check-set
+	$(PY) -m room_or_screen.temporal_inputs
+
+temporal-fit:
+	$(PY) -m room_or_screen.temporal_train --baselines
+	$(PY) -m room_or_screen.temporal_train
+
+temporal-score:
+	$(PY) -m room_or_screen.temporal_eval
+	$(PY) -m room_or_screen.temporal_verify
+
+temporal: inputs test temporal-inputs temporal-fit temporal-score

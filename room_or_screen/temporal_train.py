@@ -1,0 +1,155 @@
+"""Small replay classifiers for ordered and unordered ASR frames."""
+import argparse
+from functools import partial
+
+import numpy as np
+import torch
+from threadpoolctl import threadpool_limits
+from torch import nn
+from torch.nn import functional as F
+
+from .audio import table
+from .contrastive_train import contrastive
+from .evaluate import save
+from .nonlinear_train import EPOCHS, OUT, SEEDS, WIDTH, fit_seed
+from .temporal_inputs import DIM, frame_file
+
+KERNELS = {"temporal": 3, "pointwise": 1}
+
+
+def convolve(x, layer):
+    """Stride-one 1D convolution with time before channels, for short CPU batches."""
+    k = layer.kernel_size[0]
+    if k == 1:
+        windows = x
+    else:
+        padded = F.pad(x, (0, 0, k // 2, k // 2))
+        windows = padded.unfold(-2, k, 1).flatten(-2)
+    return F.linear(windows, layer.weight.flatten(1), layer.bias)
+
+
+class TemporalCNN(nn.Module):
+    def __init__(self, kernel, dim=DIM):
+        super().__init__()
+        self.project = nn.Linear(dim, WIDTH)
+        self.first = nn.Conv1d(WIDTH, WIDTH, kernel, padding=kernel // 2)
+        self.second = nn.Conv1d(WIDTH, WIDTH, kernel, padding=kernel // 2)
+        self.drop = nn.Dropout(0.2)
+        self.output = nn.Linear(2 * WIDTH, 1)
+
+    def forward(self, x):
+        h = F.relu(self.project(x))
+        y = F.relu(convolve(h, self.first))
+        z = F.relu(h + convolve(y, self.second))
+        hidden = torch.cat([z.mean(-2), z.std(-2, correction=0)], dim=-1)
+        return hidden, self.output(self.drop(hidden)).squeeze(-1)
+
+
+def frame_stats(frames, ids):
+    # Accumulate in float64 without materializing a second copy of the fold.
+    total = torch.zeros(frames.shape[-1], dtype=torch.float64)
+    square = torch.zeros_like(total)
+    for part in ids.flatten().split(32):
+        batch = frames[part].double()
+        total += batch.sum((0, 1))
+        square += batch.square().sum((0, 1))
+    n = ids.numel() * frames.shape[1]
+    mean = total / n
+    scale = (square / n - mean.square()).clamp_min(1e-16).sqrt()
+    return mean.float(), scale.float()
+
+
+def normalize_frames(frames, ids, mean, scale):
+    # Only the current fold needs a standardized copy.
+    target = torch.empty(ids.numel(), *frames.shape[1:], dtype=frames.dtype)
+    for dest, part in zip(target.split(32), ids.flatten().split(32), strict=True):
+        torch.index_select(frames, 0, part, out=dest)
+        dest.sub_(mean).div_(scale)
+    return target.view(*ids.shape, *frames.shape[1:])
+
+
+def fit_frames(ids, seed, epochs, validation=None, *, kernel, frames):
+    torch.manual_seed(seed)
+    mean, scale = frame_stats(frames, ids)
+    z = normalize_frames(frames, ids, mean, scale)
+    if validation is not None:
+        held = normalize_frames(frames, validation, mean, scale)
+    model = TemporalCNN(kernel, frames.shape[-1])
+    optimizer = torch.optim.AdamW(model.parameters(), lr=0.0005, weight_decay=0.01)
+    targets = torch.tensor([0, 1, 1, 1, 1], dtype=z.dtype)
+    loss_fn = nn.BCEWithLogitsLoss(weight=torch.tensor([4.0, 1, 1, 1, 1]) / 1.6)
+    scores = []
+    for epoch in range(1, epochs + 1):
+        model.train()
+        for indices in torch.randperm(len(z)).split(45):
+            optimizer.zero_grad(set_to_none=True)
+            hidden, logits = model(z[indices])
+            loss = loss_fn(logits, targets.expand_as(logits)) + 0.5 * contrastive(
+                hidden, logits
+            )
+            loss.backward()
+            optimizer.step()
+        if validation is not None and epoch in EPOCHS:
+            model.eval()
+            with torch.no_grad():
+                scores.append(
+                    torch.cat([model(batch)[1] for batch in held.split(45)]).numpy()
+                )
+    if validation is not None:
+        return np.stack(scores)
+    params = {k: v.numpy() for k, v in model.state_dict().items()}
+    return dict(mean=mean.numpy(), scale=scale.numpy(), **params)
+
+
+def train(method):
+    x = np.load(frame_file("train", "mulaw"), mmap_mode="c")
+    assert x.shape == (2160, 26, DIM)
+    frames = torch.from_numpy(x)
+    ids = torch.arange(len(x)).reshape(360, 6)
+    files = {r["source"]: r for r in table("sources")}
+    speakers = np.array([files[r["source"]]["speaker"] for r in table("train")])
+    OUT.mkdir(exist_ok=True)
+    trainer = partial(fit_frames, frames=frames, kernel=KERNELS[method])
+    rows = []
+    for seed in SEEDS:
+        print(method, seed, flush=True)
+        rows.extend(fit_seed(seed, ids, speakers, method, trainer=trainer))
+    save(method + "_training", rows)
+
+
+def prepare_baselines():
+    from .adversarial_train import training_data
+    from .nonlinear_train import run
+    from .separate_train import PENALTIES, SeparateHeads
+
+    def missing(name):
+        return any(not (OUT / f"{name}-{seed}.npz").is_file() for seed in SEEDS)
+
+    if missing("contrastive"):
+        run("contrastive", contrastive)
+    if missing("g50s10"):
+        run(
+            "g50s10",
+            contrastive,
+            adversary=partial(
+                SeparateHeads, swapped=training_data(), strengths=PENALTIES["g50s10"]
+            ),
+        )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--method", choices=KERNELS)
+    options.add_argument(
+        "--baselines", action="store_true", help="Fit missing clip summary models"
+    )
+    args = parser.parse_args()
+    torch.set_num_threads(2)
+    torch.use_deterministic_algorithms(True)
+    with threadpool_limits(limits=1, user_api="blas"):
+        if args.baselines:
+            prepare_baselines()
+        else:
+            for name in [args.method] if args.method else KERNELS:
+                train(name)

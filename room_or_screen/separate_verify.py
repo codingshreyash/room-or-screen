@@ -29,9 +29,11 @@ def draws(labels, rng):
     return inverse, counts / (counts @ sizes)[:, None]
 
 
-def verify_pool(channel, parts, cuts):
-    rows = [r for r in read("separate_pooled") if r["channel"] == channel]
-    assert len(rows) == len(NETWORKS) * 3 * len(POLICIES) * 2
+def verify_pool(
+    channel, parts, cuts, *, prefix="separate", networks=NETWORKS, methods=PENALTIES
+):
+    rows = [r for r in read(prefix + "_pooled") if r["channel"] == channel]
+    assert len(rows) == len(networks) * 3 * len(POLICIES) * 2
     sources = [r for split in parts for r in records(split)]
     labels = np.array([r["label"] for r in sources])
     scores = {
@@ -44,8 +46,8 @@ def verify_pool(channel, parts, cuts):
         scores,
         labels,
         cuts,
-        source="separate_diagnostic",
-        methods=PENALTIES,
+        source=prefix + "_diagnostic",
+        methods=methods,
     )
     for sound in SOUNDS:
         ix = labels == sound
