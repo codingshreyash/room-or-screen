@@ -79,6 +79,12 @@ I gave each sound its own recording classifier and used a stronger penalty for g
 
 I tried six penalty pairs. None reduced false alarms for both sounds while preserving both detection rates on the combined recordings. [Results for both codecs and the cutoff checks](docs/separate.md).
 
+## Does frame order help?
+
+I kept all 26 frames from layers 2, 3 and 6 and trained a small convolutional network to compare neighboring frames. On G.711, gunshot false alarms fell from 48.7% to 44.1% and scream false alarms fell from 54.7% to 46.9%. Replay detection fell from 82.4% to 82.1% for gunshots and from 77.5% to 71.3% for screams.
+
+When I used the test labels to match the earlier replay detection rates, false alarms fell for gunshots and rose for screams in all three runs. A network that processed one frame at a time also improved the gunshot result. [Frame order and cutoff tests](docs/temporal.md).
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -108,3 +114,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To test the effect of individual recordings, run `make cues` after setup.
 - To repeat the adversarial training experiment, run `make adversarial` after setup.
 - To try separate penalties for gunshots and screams, run `make separate` after setup.
+- To train the temporal CNN and the one-frame control, run `make temporal` after setup. The frame files use an additional 23 GiB.
