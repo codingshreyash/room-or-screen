@@ -97,6 +97,14 @@ I used attention for screams. For gunshots I gave more weight to sudden increase
 
 On G.711 the model caught 263 more scream replays and missed 161 more gunshot replays than equal weighting. It made 44 more gunshot false alarms and one more scream false alarm across 23,166 comparisons per sound. Even when I supplied the correct sound type, no run met all four goals on the combined sets. [Results for both codecs and the cutoff checks](docs/hybrid.md).
 
+## Can separate frequency bands help?
+
+I measured four frequency bands in the decoded telephone audio. For gunshots, the model gave more weight to frames with a stronger signal in each band. For screams, it used attention.
+
+In the main G.711 run, gunshot false alarms fell from 42.29% to 41.41% and scream false alarms fell from 47.36% to 45.42%. Replay detection fell from 81.19% to 80.73% for gunshots and from 72.40% to 71.92% for screams.
+
+I tried a second way to set the cutoff using held-out training speakers. Replay detection improved for both sounds in all three runs on both codecs. Gunshot false alarms also rose each time. [Frequency bands, controls and cutoff checks](docs/frequency.md).
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -129,3 +137,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To train the temporal CNN and the one-frame control, run `make temporal` after setup. The frame files use an additional 23 GiB.
 - To test shared and per-feature attention, run `make attention` after setup. It reuses the same frame files.
 - To test attention for screams and transient pooling for gunshots, run `make hybrid` after setup.
+- To use frequency bands for gunshots and attention for screams, run `make frequency` after setup.
