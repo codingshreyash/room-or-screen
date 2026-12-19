@@ -164,7 +164,7 @@ hybrid-score:
 
 hybrid: inputs test temporal-inputs hybrid-controls hybrid-fit hybrid-score
 
-.PHONY: frequency frequency-inputs frequency-check frequency-controls frequency-fit frequency-score
+.PHONY: frequency frequency-inputs frequency-check frequency-controls frequency-fit frequency-score frequency-calibration
 frequency-inputs: temporal-inputs
 	$(PY) -m room_or_screen.frequency_inputs
 
@@ -182,4 +182,7 @@ frequency-fit:
 frequency-score:
 	$(PY) -m room_or_screen.hybrid_verify --frequency --score
 
-frequency: inputs test frequency-inputs frequency-check frequency-controls frequency-fit frequency-score
+frequency-calibration:
+	$(PY) -m room_or_screen.frequency_calibration
+
+frequency: inputs test frequency-inputs frequency-check frequency-controls frequency-fit frequency-score frequency-calibration

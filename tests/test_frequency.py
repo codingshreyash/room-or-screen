@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 import torch
 
+from room_or_screen.frequency_calibration import limits
 from room_or_screen.frequency_check import native_bands
 from room_or_screen.frequency_inputs import HOP, bands
 from room_or_screen.frequency_train import BANDS, frequency_weights
@@ -93,6 +94,20 @@ class Frequency(unittest.TestCase):
         np.testing.assert_array_equal(before, fit())
         amplitudes[used[7:]] = 0
         self.assertFalse(np.allclose(before, fit()))
+
+    def test_calibration_keeps_each_sound_target_within_its_own_fold(self):
+        labels = np.array(["Gunshot", "Screaming"])
+        scores = np.array(
+            [[[2.0, 1.0, 3.0], [2.0, 2.0, 4.0]], [[1.0, 0.0, 2.0], [0.0, 1.0, 3.0]]]
+        )
+        ref = dict(validation=scores.copy(), preserve=[2.0, 1.0])
+        model = dict(validation=scores.copy())
+        before = limits(ref, model, labels)
+        np.testing.assert_allclose(before, [2.0, 1.0])
+        model["validation"][1, 0, 1:] -= 5
+        np.testing.assert_allclose(limits(ref, model, labels), [2.0, -4.0])
+        model["validation"][:, :, 0] += 500
+        np.testing.assert_allclose(limits(ref, model, labels), [2.0, -4.0])
 
     def test_independent_scores_match_training_forward_for_each_tv_group(self):
         rng = np.random.default_rng(47)
