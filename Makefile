@@ -274,3 +274,24 @@ diverse-clip:
 diverse-linear-clip:
 	@test -n "$$CLIP" || { echo 'Set CLIP to a local audio file'; exit 1; }
 	$(PY) -m room_or_screen.diverse_eval clip --clip "$$CLIP" --linear
+
+# Continue from the saved models and features produced by make diverse.
+.PHONY: pairs pairs-inputs pairs-train pairs-score pairs-report pairs-clip
+pairs-inputs:
+	$(PY) -m room_or_screen.pair_inputs
+
+pairs-train:
+	$(DECISION_PY) -u -m room_or_screen.pair_train
+
+pairs-score:
+	$(DECISION_PY) -u -m room_or_screen.pair_eval score
+
+pairs-report:
+	$(PY) -m room_or_screen.pair_eval report
+	$(PY) -m room_or_screen.pair_verify
+
+pairs: test pairs-inputs pairs-train pairs-score pairs-report
+
+pairs-clip:
+	@test -n "$$CLIP" || { echo 'Set CLIP to a local audio file'; exit 1; }
+	$(DECISION_PY) -m room_or_screen.pair_eval clip --clip "$$CLIP" --question "$$QUESTION"

@@ -223,7 +223,7 @@ def report():
         save(name, rows)
 
 
-def demo(path, question, *, linear=False):
+def demo(path, question, *, linear=False, checkpoint=PATH):
     if not linear:
         assets()
     sound = window(path)
@@ -239,7 +239,7 @@ def demo(path, question, *, linear=False):
         labels = CLASSES
     else:
         coords, _ = coordinates(x)
-        with np.load(PATH) as saved:
+        with np.load(checkpoint) as saved:
             tokens = coords @ saved["weights"]
         q = {"choice": None, "scream": QUESTION}.get(question, question)
         labels = CLASSES if q is None else ("no", "yes")
