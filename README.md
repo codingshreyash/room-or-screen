@@ -30,6 +30,20 @@ I trained the acoustic part of a new connector on 6,440 clips made from 2,680 di
 
 When asked directly about screams, the new connector caught 42 of 51 and gave no false alarms on 112 other clips. I would use the expanded linear classifier for the three-way test. The [larger training experiment](docs/diverse.md) covers the held-out recordings, the scream question and the controls.
 
+## Did individual audio questions help?
+
+I trained the connector through all 34 layers of Decision on 2,056 individual audio-question pairs. The earlier connector used class averages for most updates. I compared both versions with the same linear classifier on three sets of recordings.
+
+| Three-way choice | Original | Second | New recordings |
+|---|---:|---:|---:|
+| Linear classifier | 162/163 (99.4%) | 168/180 (93.3%) | 95/108 (88.0%) |
+| Starting connector | 148/163 (90.8%) | 156/180 (86.7%) | 86/108 (79.6%) |
+| After individual training | 146/163 (89.6%) | 155/180 (86.1%) | 85/108 (78.7%) |
+
+The connector got one or two fewer answers right on each set after training. The acoustic networks had already learned all 2,056 training clips. They gave the right sound the highest weight every time. The next experiment should give the connector examples where those networks make mistakes.
+
+[Training details, the new recordings and the scream question](docs/pairs.md)
+
 ## How I tested replay
 
 I couldn’t find a public dataset with the same event recorded directly and through a TV, so I simulated playback using filters based on measured TV frequency responses.

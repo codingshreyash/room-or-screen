@@ -1,0 +1,5 @@
+split,method,hits,misses,false_alarms,correct_no
+external,start,42,9,0,112
+external,trained,42,9,0,112
+matched,start,25,11,5,67
+matched,trained,25,11,6,66
