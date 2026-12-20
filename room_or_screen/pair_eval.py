@@ -111,6 +111,18 @@ def predictions():
     return answers
 
 
+def evidence(split, coords, labels):
+    """Inspect the sound weights that enter the connector before the correction."""
+    probs = coords[:, : len(WORDS)]
+    np.testing.assert_allclose(probs.sum(1), 1, atol=1e-5)
+    return dict(
+        split=split,
+        n=len(labels),
+        top_match=int((probs.argmax(1) == labels).sum()),
+        target_above_95=int((probs[np.arange(len(labels)), labels] > 0.95).sum()),
+    )
+
+
 def training():
     with np.load(OUT / "train.npz") as z, np.load(PATH) as p, np.load(FINAL) as q:
         y = z["y"]
@@ -135,7 +147,8 @@ def training():
                 gradient_norm=entry["grad"],
             )
         )
-    return history
+    used = [i for _, batch, _ in batches for i in batch]
+    return history, evidence("training", a[used], y[used])
 
 
 def summarize(truth, pred, rows):
@@ -209,12 +222,18 @@ def report():
     rows = table("pairs")
     truth = np.r_[test_labels(), [CLASSES.index(r["label"]) for r in rows]]
     clips, rates, changes, binary = summarize(truth, predictions(), rows)
+    history, train_weights = training()
+    coords, _ = inputs()
+    weights = [train_weights] + [
+        evidence(split, coords[ix], truth[ix]) for split, ix in SPLITS.items()
+    ]
     for name, out in (
+        ("pairs_acoustic", weights),
         ("pairs_clips", clips),
         ("pairs", rates),
         ("pairs_changes", changes),
         ("pairs_scream", binary),
-        ("pairs_training", training()),
+        ("pairs_training", history),
     ):
         save(name, out)
     for r in rates:

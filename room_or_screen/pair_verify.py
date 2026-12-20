@@ -9,10 +9,12 @@ from .audio import table
 from .audio_decision import CHOICE_QUESTION, CLASSES
 from .audio_projection import QUESTION
 from .diverse_connector import DESCRIPTIONS, YES_NO
+from .diverse_acoustic import embeddings
+from .diverse_eval import test_data, test_labels
+from .pair_inputs import FRESH, check_sources
 from .diverse_inputs import LABELS, OUT
 from .layer_verify import read
 from .pair_eval import predictions
-from .pair_inputs import check_sources
 from .verify import check
 
 
@@ -49,6 +51,38 @@ def verify_training():
     assert len(set(source[used])) == len(used) == 2056
     assert np.bincount(y[used]).tolist() == [536] * 3 + [56] * 8
     print("Verified 2,056 individual targets and 634 steps.")
+    return used
+
+
+def verify_evidence(used):
+    """Recompute the acoustic weights from logits without the connector."""
+    from scipy.special import softmax
+
+    with np.load(OUT / "train.npz") as z, np.load(FRESH) as new:
+        x = np.vstack((z["x"][used], test_data(), new["x"]))
+        targets = np.r_[
+            z["y"][used],
+            test_labels(),
+            [CLASSES.index(r["label"]) for r in table("pairs")],
+        ]
+    _, raw = embeddings(x)
+    weights = softmax(raw.astype(float) / 0.75, axis=1)
+    offsets = [0, 2056, 2219, 2399, 2507]
+    for j, (r, split) in enumerate(
+        zip(
+            read("pairs_acoustic"),
+            ["training", "external", "audioset", "matched"],
+            strict=True,
+        )
+    ):
+        assert r["split"] == split
+        ids = np.arange(offsets[j], offsets[j + 1])
+        check(
+            r,
+            n=len(ids),
+            top_match=sum(raw[i].argmax() == targets[i] for i in ids),
+            target_above_95=sum(weights[i, targets[i]] > 0.95 for i in ids),
+        )
 
 
 def verify_reports():
@@ -121,5 +155,5 @@ def verify_reports():
 
 if __name__ == "__main__":
     with threadpool_limits(limits=2):
-        verify_training()
+        verify_evidence(verify_training())
         verify_reports()

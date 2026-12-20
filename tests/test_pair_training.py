@@ -14,7 +14,7 @@ from room_or_screen.diverse_connector import CHOICES, DESCRIPTIONS, YES_NO
 from room_or_screen.diverse_inputs import LABELS
 from room_or_screen.pair_train import schedule, signature, write
 from room_or_screen.pair_inputs import validate
-from room_or_screen.pair_eval import summarize
+from room_or_screen.pair_eval import summarize, evidence
 
 
 class Training(unittest.TestCase):
@@ -83,6 +83,17 @@ class Training(unittest.TestCase):
 
 
 class HeldOut(unittest.TestCase):
+    def test_weight_check_uses_all_eleven_descriptions(self):
+        x = np.zeros((3, 587))
+        x[0, 0] = 1
+        x[1, [1, 3]] = [0.9, 0.1]
+        x[2, [2, 10]] = [0.1, 0.9]
+        x[:, 12] = 3
+        self.assertEqual(
+            evidence("sample", x, np.arange(3)),
+            dict(split="sample", n=3, top_match=2, target_above_95=1),
+        )
+
     def test_matched_conditions_and_disjoint_ids(self):
         rows = table("pairs")
         validate(rows)
