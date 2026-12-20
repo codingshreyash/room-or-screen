@@ -245,3 +245,32 @@ export QUESTION ?= choice
 audio-clip:
 	@test -n "$$CLIP" || { echo 'Set CLIP to a local audio file'; exit 1; }
 	$(DECISION_PY) -m room_or_screen.audio_projection --clip "$$CLIP" --question "$$QUESTION"
+
+.PHONY: diverse diverse-inputs diverse-train diverse-score diverse-report diverse-clip
+diverse-inputs:
+	$(PY) -m room_or_screen.temporal_inputs train
+	@test -f cache/physical/external_mulaw.npy && test -f cache/physical/speech_check.npy && test -f cache/physical/speech_train.npy || $(PY) -m room_or_screen.external_audio
+	$(PY) -m room_or_screen.diverse_inputs
+
+diverse-train:
+	$(PY) -m room_or_screen.diverse_acoustic
+	$(DECISION_PY) -m room_or_screen.diverse_connector
+
+diverse-score:
+	$(PY) -m room_or_screen.diverse_eval prepare
+	$(DECISION_PY) -m room_or_screen.diverse_eval score
+
+diverse-report:
+	$(PY) -m room_or_screen.diverse_eval report
+	$(PY) -m room_or_screen.diverse_verify
+
+diverse: inputs test decision-setup diverse-inputs diverse-train diverse-score diverse-report
+
+diverse-clip:
+	@test -n "$$CLIP" || { echo 'Set CLIP to a local audio file'; exit 1; }
+	$(DECISION_PY) -m room_or_screen.diverse_eval clip --clip "$$CLIP" --question "$$QUESTION"
+
+.PHONY: diverse-linear-clip
+diverse-linear-clip:
+	@test -n "$$CLIP" || { echo 'Set CLIP to a local audio file'; exit 1; }
+	$(PY) -m room_or_screen.diverse_eval clip --clip "$$CLIP" --linear

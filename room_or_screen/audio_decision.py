@@ -109,7 +109,10 @@ def coefficients(x, params):
     return softmax(x @ w + b, axis=1)
 
 
-def prompt(order=(0, 1, 2), question=None):
+CHOICE_QUESTION = "Which sound is present in this clip?"
+
+
+def prompt(order=(0, 1, 2), question=None, *, choice_question=CHOICE_QUESTION):
     """Use the model's state boundary, template, candidate codes and readout."""
     from jinja2.sandbox import SandboxedEnvironment
     from tokenizers import Tokenizer
@@ -142,7 +145,7 @@ def prompt(order=(0, 1, 2), question=None):
         dict(code=code, label=CLASSES[k], meaning=OPTIONS[k])
         for code, k in zip(codes, order, strict=True)
     ]
-    fields = dict(question="Which sound is present in this clip?", options=choices)
+    fields = dict(question=choice_question, options=choices)
     if question is not None:
         q_ids = tokens(question)
         special = {
@@ -169,11 +172,13 @@ def prompt(order=(0, 1, 2), question=None):
     return ids, slot, anchors, [c[0] for c in candidates]
 
 
-def reader(model, order=(0, 1, 2), question=None):
+def reader(model, order=(0, 1, 2), question=None, *, choice_question=CHOICE_QUESTION):
     """Return the question-specific decision head and the initial text basis."""
     import mlx.core as mx
 
-    ids, slot, anchors, labels = prompt(order, question)
+    ids, slot, anchors, labels = prompt(
+        order, question, choice_question=choice_question
+    )
     embed = model.model.embed_tokens
     text = embed(mx.array([ids]))
     basis = embed(mx.array(anchors)).astype(mx.float32).reshape(3, -1)
