@@ -13,3 +13,9 @@ Compare the final model, the starting connector and the expanded linear classifi
 - Reserve 36 unused gunshot videos, 36 unused scream videos and 36 speech-only clips before scoring. Use previously unused speech excerpts from the eight held-out speakers, one per clip. Put each background 6 dB below the voice. Compare on identical G.711 mixes. Count paired gains and losses. Some recordings share foreground speakers.
 
 Also repeat the yes/no scream question on the original set. Report hits and false alarms separately. This is a test of event recognition.
+
+## How I reserved the new recordings
+
+I checked the remaining source IDs against earlier event and replay manifests before scoring. The remaining unused scream videos had other labels, so I matched the extra labels between gunshots and screams. Half of each group has no additional annotation inside the two-second window. The other half has one. I will report both groups separately as well as the full set. An annotation in the same window does not mean the two sounds occur at the same instant.
+
+I took the longest target annotation per video, excluded videos with both target labels and selected matched pairs using seed 3811. I used a different foreground excerpt for every clip. Each speaker appears equally often for each answer. The [manifest](../data/pairs.csv) fixes the files, crops and utterances. Also check the held-out scream question here with both connectors.
