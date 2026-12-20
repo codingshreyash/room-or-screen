@@ -13,3 +13,7 @@ Use the same speech and level for a separate simulation with all 33 TV profiles.
 ## Audio input to Nemotron Decision
 
 Test a small supervised connector from Nemotron ASR layers 2, 3 and 6 to the frozen 4-bit Decision 8B model. Use only training examples to align the audio to the embeddings of three descriptions (gunshot, scream, speech alone). Test the three-way choice on G.711 with the external events and speech controls. Compare with the same question without audio variation, and with a classifier using the same audio features. Report counts for each class. This is a limited sound recognition task. It cannot decide the origin of playback or the urgency of a call.
+
+## Follow-up after the three-description test
+
+The classifier alone got 144/163 correct. Mixing the three descriptions gave Decision 143/163. Next, remove the three-score bottleneck. Fit a linear projection from 128 training principal components to two 4,096-dimensional audio embeddings. Initialize it by regression to the description embeddings. Update only the projection through the frozen Decision transformer for 32 balanced batches of three clips. Report the initial and final three-way predictions on the same 163 clips. Test the final connector with a new yes/no question about screaming. This follow-up is exploratory. The external results from the first test were already known.
