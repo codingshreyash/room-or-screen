@@ -83,7 +83,7 @@ def score_native(x, nets, gunshot, known, *, study=TRANSIENT, bands=None):
             g = model.output(weighted_stats(z, w)).reshape_as(a)
             mask = np.column_stack((gunshot[0, group[0], ix], gunshot[1, group, ix].T))
             paths[name] = torch.where(torch.from_numpy(mask), g, a)
-            if name in study.candidates:
+            if known is not None and name in study.candidates:
                 paths[name + "_known"] = torch.where(
                     torch.from_numpy(known[ix, None]), g, a
                 )

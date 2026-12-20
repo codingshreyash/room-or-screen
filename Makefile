@@ -186,3 +186,24 @@ frequency-calibration:
 	$(PY) -m room_or_screen.frequency_calibration
 
 frequency: inputs test frequency-inputs frequency-check frequency-controls frequency-fit frequency-score frequency-calibration
+
+.PHONY: thresholds thresholds-models thresholds-fit thresholds-score thresholds-report
+thresholds-models:
+	@set -e; for seed in 347 348 349; do \
+		test -f cache/nonlinear/pointwise-$$seed.npz || { $(PY) -m room_or_screen.temporal_train --method pointwise; break; }; \
+	done
+	@set -e; for seed in 347 348 349; do \
+		test -f cache/nonlinear/frequency-$$seed.npz || { $(PY) -m room_or_screen.frequency_train frequency; break; }; \
+	done
+
+thresholds-fit:
+	$(PY) -m room_or_screen.sound_thresholds
+
+thresholds-score:
+	$(PY) -m room_or_screen.threshold_scores
+
+thresholds-report:
+	$(PY) -m room_or_screen.threshold_eval
+	$(PY) -m room_or_screen.threshold_verify
+
+thresholds: inputs test frequency-inputs thresholds-models thresholds-fit thresholds-score thresholds-report
