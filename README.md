@@ -105,6 +105,12 @@ In the main G.711 run, gunshot false alarms fell from 42.29% to 41.41% and screa
 
 I tried a second way to set the cutoff using held-out training speakers. Replay detection improved for both sounds in all three runs on both codecs. Gunshot false alarms also rose each time. [Frequency bands, controls and cutoff checks](docs/frequency.md).
 
+## Do separate replay thresholds help?
+
+I used only training speakers to set a different cutoff for each sound. Compared with one shared cutoff on G.711, the model made 19 fewer gunshot false alarms and 455 fewer scream false alarms. It missed 22 more gunshot replays and 312 more scream replays across 23,166 comparisons per sound.
+
+The gunshot cutoff stayed the same. Every gunshot decision that changed came from a clip the model classified as a scream. [How I chose and tested the cutoffs](docs/thresholds.md).
+
 ## Limitations
 
 So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
@@ -138,3 +144,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To test shared and per-feature attention, run `make attention` after setup. It reuses the same frame files.
 - To test attention for screams and transient pooling for gunshots, run `make hybrid` after setup.
 - To use frequency bands for gunshots and attention for screams, run `make frequency` after setup.
+- To test separate replay thresholds for gunshots and screams, run `make thresholds` after setup.
