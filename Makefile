@@ -207,3 +207,41 @@ thresholds-report:
 	$(PY) -m room_or_screen.threshold_verify
 
 thresholds: inputs test frequency-inputs thresholds-models thresholds-fit thresholds-score thresholds-report
+
+.PHONY: external external-training external-inputs external-score physical-pairs decision-setup audio-decision decision-score audio-clip
+external-inputs:
+	$(PY) -m room_or_screen.external_audio
+
+external-score:
+	$(PY) -m room_or_screen.external_eval
+	$(PY) -m room_or_screen.external_verify
+
+external-training:
+	$(PY) -c 'from room_or_screen.nonlinear_inputs import prepare; prepare({})'
+	$(PY) -m room_or_screen.temporal_inputs train
+	$(PY) -c 'from room_or_screen.frequency_inputs import OUT, extract; OUT.mkdir(exist_ok=True); extract("train", "mulaw")'
+
+external: inputs test external-training thresholds-models thresholds-fit external-inputs external-score
+
+physical-pairs:
+	@test -n "$$PAIRS" || { echo 'Set PAIRS to the path of the physical pair manifest'; exit 1; }
+	$(PY) -m room_or_screen.external_eval --pairs "$$PAIRS"
+
+# Pin the optional Apple GPU packages separately from the replay environment.
+DECISION_PY := PYTHONPATH=cache/decision/mlx_local VECLIB_MAXIMUM_THREADS=1 $(PY)
+decision-setup:
+	uv pip install --python $(PY) --target cache/decision/mlx_local --no-deps mlx==0.32.4 mlx-metal==0.32.4 mlx-lm==0.32.2
+
+decision-score:
+	$(DECISION_PY) -m room_or_screen.audio_decision
+	$(DECISION_PY) -m room_or_screen.audio_projection
+
+audio-decision: inputs test decision-setup
+	$(PY) -m room_or_screen.temporal_inputs train
+	$(PY) -m room_or_screen.external_audio
+	$(MAKE) decision-score
+
+export QUESTION ?= choice
+audio-clip:
+	@test -n "$$CLIP" || { echo 'Set CLIP to a local audio file'; exit 1; }
+	$(DECISION_PY) -m room_or_screen.audio_projection --clip "$$CLIP" --question "$$QUESTION"
