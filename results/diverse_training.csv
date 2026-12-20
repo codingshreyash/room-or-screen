@@ -1,0 +1,41 @@
+step,stage,question,answer_order,examples_per_answer,loss
+1,class_mean,"Identify the acoustic event, or select speech alone if there is none.",Speech|Screaming|Gunshot,1080|1080|1080,0.1574563
+2,class_mean,Can you hear a dog barking in the clip?,Cough|Bark,400|400,0.0137113
+3,class_mean,Does this recording contain someone screaming?,Alarm|Screaming,400|1080,0.155719
+4,class_mean,Does this recording contain a cough?,Laughter|Cough,400|400,0.0214381
+5,class_mean,Can you hear a gunshot in the clip?,Screaming|Gunshot,1080|1080,0.0871571
+6,class_mean,Can you hear someone laughing in the clip?,Vehicle horn|Laughter,400|400,0.0960555
+7,class_mean,Can you hear someone whispering in the clip?,Gunshot|Whispering,1080|400,0.035486
+8,class_mean,Does this recording contain a dog barking?,Explosion|Bark,400|400,0.0737208
+9,class_mean,Does this recording contain an alarm?,Cough|Alarm,400|400,0.0216976
+10,class_mean,Does this recording contain only ordinary speech?,Bark|Speech,400|1080,0.0149735
+11,class_mean,Can you hear an alarm in the clip?,Bark|Alarm,400|400,0.0146726
+12,class_mean,Does this recording contain an explosion?,Vehicle horn|Explosion,400|400,0.0313754
+13,class_mean,Can you hear a vehicle horn in the clip?,Whistling|Vehicle horn,400|400,0.0137225
+14,class_mean,Can you hear a cough in the clip?,Explosion|Cough,400|400,0.0174084
+15,class_mean,Does this recording contain someone whispering?,Screaming|Whispering,1080|400,0.0115705
+16,class_mean,Which label matches this audio?,Speech|Gunshot|Screaming,1080|1080|1080,0.001988
+17,class_mean,Which option best describes the recording?,Gunshot|Screaming|Speech,1080|1080|1080,0.002702
+18,class_mean,Can you hear an explosion in the clip?,Laughter|Explosion,400|400,0.0187296
+19,class_mean,Does this recording contain a gunshot?,Speech|Gunshot,1080|1080,0.0078504
+20,class_mean,Does this recording contain whistling?,Gunshot|Whistling,1080|400,0.0167364
+21,class_mean,Does this recording contain a vehicle horn?,Whispering|Vehicle horn,400|400,0.0148413
+22,class_mean,Pick the closest description of the sounds on the line.,Screaming|Gunshot|Speech,1080|1080|1080,0.5136409
+23,class_mean,"Is the speaker accompanied by a gunshot, a scream or neither?",Screaming|Speech|Gunshot,1080|1080|1080,0.0017145
+24,class_mean,Can you hear whistling in the clip?,Whispering|Whistling,400|400,0.0183391
+25,class_mean,Can you hear someone screaming in the clip?,Speech|Screaming,1080|1080,0.0343415
+26,class_mean,"What do you hear along with the voice, if anything?",Gunshot|Speech|Screaming,1080|1080|1080,0.1946049
+27,class_mean,Can you hear only ordinary speech in the clip?,Alarm|Speech,400|1080,0.0043909
+28,class_mean,Does this recording contain someone laughing?,Whistling|Laughter,400|400,0.0194775
+29,individual,Which option best describes the recording?,Gunshot|Screaming|Speech,1|1|1,0.0064017
+30,individual,"What do you hear along with the voice, if anything?",Gunshot|Speech|Screaming,1|1|1,0.0928568
+31,individual,Pick the closest description of the sounds on the line.,Screaming|Gunshot|Speech,1|1|1,0.0263318
+32,individual,"Is the speaker accompanied by a gunshot, a scream or neither?",Screaming|Speech|Gunshot,1|1|1,0.0020694
+33,individual,Which label matches this audio?,Speech|Gunshot|Screaming,1|1|1,0.0024113
+34,individual,"Identify the acoustic event, or select speech alone if there is none.",Speech|Screaming|Gunshot,1|1|1,0.0103823
+35,individual,Can you hear a gunshot in the clip?,Screaming|Gunshot,1|1,0.0809922
+36,individual,Can you hear someone screaming in the clip?,Speech|Screaming,1|1,0.0097747
+37,individual,Can you hear only ordinary speech in the clip?,Alarm|Speech,1|1,0.0038392
+38,individual,Does this recording contain a gunshot?,Speech|Gunshot,1|1,0.006468
+39,individual,Does this recording contain someone screaming?,Alarm|Screaming,1|1,0.0560925
+40,individual,Does this recording contain only ordinary speech?,Bark|Speech,1|1,0.0046561

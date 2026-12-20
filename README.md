@@ -18,6 +18,18 @@ I tested speech alone, speech with a scream and speech with a gunshot. The small
 
 When I asked whether a person was screaming, the trained model missed 34 of 51 screams. [Audio input, controls and results](docs/audio-decision.md).
 
+## Did more training data help?
+
+I trained the acoustic part of a new connector on 6,440 clips made from 2,680 different event recordings and speech controls. I then trained the part that feeds Decision using 28 prompts, first with class averages and then with individual clips. Decision passed the original target by four clips. That improvement did not repeat on the second set.
+
+| Three-way choice | Original set | Second set |
+|---|---:|---:|
+| Original linear classifier | 144/163 (88.3%) | 165/180 (91.7%) |
+| New Decision connector | 148/163 (90.8%) | 156/180 (86.7%) |
+| Linear classifier with more data | 162/163 (99.4%) | 168/180 (93.3%) |
+
+When asked directly about screams, the new connector caught 42 of 51 and gave no false alarms on 112 other clips. I would use the expanded linear classifier for the three-way test. The [larger training experiment](docs/diverse.md) covers the held-out recordings, the scream question and the controls.
+
 ## How I tested replay
 
 I couldn’t find a public dataset with the same event recorded directly and through a TV, so I simulated playback using filters based on measured TV frequency responses.
@@ -161,3 +173,4 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To test separate replay thresholds for gunshots and screams, run `make thresholds` after setup.
 - To test new live-fire and human scream recordings, run `make external` after setup.
 - To train and test the Decision audio connector on Apple silicon, run `make audio-decision` after setup. Then use `make audio-clip CLIP=/path/to/mix.wav` to score a local file.
+- To repeat the larger experiment, run `make diverse` after setup. Use `make diverse-clip CLIP=/path/to/mix.wav` for the new connector or `make diverse-linear-clip CLIP=/path/to/mix.wav` for the expanded classifier.

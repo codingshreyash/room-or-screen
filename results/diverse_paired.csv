@@ -1,0 +1,10 @@
+split,baseline,n,gains,losses,delta,sign_p
+external,original,163,12,8,0.0245399,0.5034447
+external,expanded,163,0,14,-0.0858896,0.0001221
+external,expanded_rich,163,0,12,-0.0736196,0.0004883
+external,acoustic,163,0,5,-0.0306748,0.0625
+external,before,163,1,0,0.006135,1.0
+audioset,original,180,4,13,-0.05,0.0490417
+audioset,expanded,180,0,12,-0.0666667,0.0004883
+audioset,expanded_rich,180,1,12,-0.0611111,0.003418
+audioset,acoustic,180,0,10,-0.0555556,0.0019531
