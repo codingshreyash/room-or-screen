@@ -4,7 +4,21 @@ I wanted to see whether audio could help a decision model prioritize 911 calls. 
 
 I thought the early layers of a speech recognizer might retain enough information to distinguish TV playback from a sound in the room, even over a phone line. I tested that with gunshots and screams. On the G.711 telephone codec, the layer 2 classifier labeled more than half the clips without a TV filter as replays.
 
-## How I tested it
+## What happened with new recordings?
+
+I tested 61 live-fire clips from one phone and 51 human scream clips from 31 contributors. I added speech and passed the mixes through G.711. The classifier called 33 gunshot clips and 26 scream clips TV playback. None had a TV filter.
+
+I could not verify a matching physical TV recording for any of these events. [The external test](docs/external.md) separates the false alarm counts from the simulation results and explains how to score physical pairs.
+
+## Can Nemotron Decision take audio?
+
+I trained a small connector that turns two seconds of audio into two vectors. A frozen 4-bit copy of Nemotron Decision 8B reads them with a question. No transcript is needed.
+
+I tested speech alone, speech with a scream and speech with a gunshot. The small audio classifier got 144 of 163 clips right. Decision got 138 right with the initial connector and 125 after training through the model.
+
+When I asked whether a person was screaming, the trained model missed 34 of 51 screams. [Audio input, controls and results](docs/audio-decision.md).
+
+## How I tested replay
 
 I couldn’t find a public dataset with the same event recorded directly and through a TV, so I simulated playback using filters based on measured TV frequency responses.
 
@@ -113,7 +127,7 @@ The gunshot cutoff stayed the same. Every gunshot decision that changed came fro
 
 ## Limitations
 
-So far I’ve only tested the ASR encoder and the classifiers. I haven’t tested a decision model or used real 911 calls. I wouldn’t use these scores to lower the priority of a call.
+I tested sound recognition and replay detection separately. I haven’t tested real 911 calls or trained Decision to prioritize calls. I wouldn’t use these scores to lower the priority of a call.
 
 The classifier might just be picking up the filter I added. I need to record real pairs before reading much into any of this. I’d record the same sound directly and through a TV with the microphone in the same place, then repeat that across TVs, rooms and phones.
 
@@ -145,3 +159,5 @@ Allow 6 GB of free space for the default run. On my Mac it took about 8 to 10 mi
 - To test attention for screams and transient pooling for gunshots, run `make hybrid` after setup.
 - To use frequency bands for gunshots and attention for screams, run `make frequency` after setup.
 - To test separate replay thresholds for gunshots and screams, run `make thresholds` after setup.
+- To test new live-fire and human scream recordings, run `make external` after setup.
+- To train and test the Decision audio connector on Apple silicon, run `make audio-decision` after setup. Then use `make audio-clip CLIP=/path/to/mix.wav` to score a local file.
