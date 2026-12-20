@@ -15,3 +15,5 @@ Train the acoustic part of the connector on all 6,440 examples with eleven sound
 ## Controls
 
 Reproduce the earlier classifier. Refit its logistic regression on the expanded three-way training set. Also test a linear classifier with the richer features and the new acoustic network without Decision. Use the same forced choice among gunshot, scream and speech for each. Report accuracy by sound and the yes/no confusion counts for the original 163 clips. Do not use either test to choose the final connector.
+
+Before reading the test predictions I added one control for the original 163 clips. Run the same 8B model with the learned residual set to zero. This isolates the effect of the question-training stage from the effect of the new acoustic networks.
